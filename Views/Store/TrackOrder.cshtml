@@ -1,0 +1,383 @@
+@{ ViewData["Title"] = "Live Order Tracking & Fulfillment"; }
+<link rel="stylesheet" href='/Content/css/storefront/profile.css?v=9' />
+
+
+
+    <div class="track-order-page-container">
+        <!-- 1. Top Breadcrumb & Back Navigation -->
+        <div class="track-order-nav-row">
+            <nav class="profile-breadcrumb" aria-label="Breadcrumb">
+                <a href="/" class="profile-breadcrumb__link">Home</a>
+                <svg class="profile-breadcrumb__separator" viewBox="0 0 24 24" fill="none" stroke-width="2">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+                <a href="/Store/Profile?tab=orders" class="profile-breadcrumb__link">My Account</a>
+                <svg class="profile-breadcrumb__separator" viewBox="0 0 24 24" fill="none" stroke-width="2">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+                <span class="profile-breadcrumb__current" id="track-breadcrumb-number">Order Tracking</span>
+            </nav>
+            <a href="/Store/Profile?tab=orders" class="btn btn--outline btn--sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                <span>Back to Order History</span>
+            </a>
+        </div>
+
+        <!-- Loading State -->
+        <div class="order-loading-box" id="track-loading-state">
+            <div class="loading-spinner"></div>
+            <span>Loading...</span>
+        </div>
+
+        <!-- Not Found State -->
+        <div class="empty-orders-card is-hidden" id="track-error-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="empty-orders-icon">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="15" y1="9" x2="9" y2="15"></line>
+                <line x1="9" y1="9" x2="15" y2="15"></line>
+            </svg>
+            <h2 id="track-error-title">Order Not Found</h2>
+            <p id="track-error-msg">We could not find an order matching this order number or identifier.</p>
+            <a href="/Store/Profile?tab=orders" class="btn btn--primary btn--sm">View My Orders</a>
+        </div>
+
+        <!-- 2. Main Order Tracking Content (Row Layout) -->
+        <div class="track-order-content is-hidden" id="track-order-content">
+            <!-- Row A: Order Header Card -->
+            <div class="track-header-card">
+                <!-- RMA / Refund / Exchange Alert Banner -->
+                <div id="track-rma-banner" class="track-rma-banner is-hidden"></div>
+
+                <div class="track-header-main">
+                    <div class="track-header-info">
+                        <h1 class="track-order-number" id="track-order-number">#HC-20261001-13FF96BAF0</h1>
+                        <span class="track-order-date" id="track-order-date">Oct 1, 2026, 04:13 AM</span>
+                    </div>
+                    <div class="track-header-status-wrap">
+                        <span class="order-status-badge status-badge--processing" id="track-status-badge">
+                            <span id="track-status-text">Preparing Order</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Row B: Stepper Tracker Row -->
+                <div class="track-stepper-container" id="track-stepper-container">
+                    <!-- Dynamically populated via JS stepper -->
+                </div>
+            </div>
+
+            <!-- Row C: 3-Column Info Cards Row -->
+            <div class="track-info-row-grid">
+                <!-- Col 1: Fulfillment Method -->
+                <div class="track-info-card">
+                    <div class="track-info-card__header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <rect x="1" y="3" width="15" height="13"></rect>
+                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                        </svg>
+                        <span class="track-info-card__label">DELIVERY METHOD</span>
+                    </div>
+                    <div class="track-info-card__body">
+                        <strong class="track-info-card__value" id="track-fulfillment-method">Door-to-Door Delivery</strong>
+                        <div class="orders-dispatchmodalbackdrop-presentation track-courier-row" id="track-courier-row">
+                            <span class="track-courier-name" id="track-courier-name">J&amp;T Express</span>
+                            <span class="order-tracking-num-tag" id="track-tracking-num">TRK12345678</span>
+                            <button type="button" class="btn-copy-tracking" id="btn-track-copy" title="Copy tracking number">
+                                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Col 2: Payment Gateway -->
+                <div class="track-info-card">
+                    <div class="track-info-card__header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                            <line x1="2" y1="10" x2="22" y2="10"></line>
+                        </svg>
+                        <span class="track-info-card__label">PAYMENT GATEWAY</span>
+                    </div>
+                    <div class="track-info-card__body">
+                        <div class="track-payment-badges-row">
+                            <span class="payment-gateway-pill" id="track-payment-gateway">CashOnDelivery</span>
+                            <span class="payment-status-tag payment-status--pending" id="track-payment-status">PENDING</span>
+                        </div>
+                        <span class="track-info-subtext" id="track-payment-ref">Reference: N/A</span>
+                    </div>
+                </div>
+
+                <!-- Col 3: Delivery Destination -->
+                <div class="track-info-card">
+                    <div class="track-info-card__header">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        <span class="track-info-card__label" id="track-destination-label">DELIVERY DESTINATION</span>
+                    </div>
+                    <div class="track-info-card__body">
+                        <strong class="track-recipient-name" id="track-recipient-name">Recipient Name</strong>
+                        <p class="track-destination-text" id="track-delivery-destination">Emerald street, Nova Proper, Quezon City, Metro Manila</p>
+                        <span class="orders-dispatchmodalbackdrop-presentation track-landmark-text" id="track-delivery-landmark"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row D: Purchased Gear Items & Summary Row -->
+            <div class="track-gear-row-layout">
+                <!-- Left: Gear Items List Card -->
+                <div class="track-gear-card">
+                    <div class="track-gear-card__header">
+                        <h2 class="track-gear-card__title">PURCHASED ITEM DETAILS</h2>
+                        <span class="track-gear-count" id="track-gear-count">(1 item)</span>
+                    </div>
+                    <div class="track-gear-items-list" id="track-gear-items-list">
+                        <!-- Dynamically populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Right: Financial Breakdown & Actions Card -->
+                <div class="track-summary-card">
+                    <div class="track-summary-card__header">
+                        <h2 class="track-gear-card__title">ORDER SUMMARY</h2>
+                    </div>
+                    <div class="track-summary-lines">
+                        <div class="track-summary-line">
+                            <span>Subtotal</span>
+                            <span id="track-subtotal">&#8369;0.00</span>
+                        </div>
+                        <div class="track-summary-line track-summary-discount is-hidden" id="track-discount-row">
+                            <span>Voucher Discount</span>
+                            <span id="track-discount">-&#8369;0.00</span>
+                        </div>
+                        <div class="track-summary-line">
+                            <span>Shipping Fee</span>
+                            <span id="track-shipping">&#8369;0.00</span>
+                        </div>
+                        <div class="track-summary-line track-summary-line--total">
+                            <span>Total Amount</span>
+                            <strong class="track-total-amount" id="track-total-amount">&#8369;19,140.00</strong>
+                        </div>
+                    </div>
+
+                    <div class="track-actions-stack">
+                        <button type="button" class="btn btn--primary btn--block" id="btn-track-view-receipt">
+                            <span>View Digital Receipt</span>
+                            <svg class="btn-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="7" y1="17" x2="17" y2="7"></line>
+                                <polyline points="7 7 17 7 17 17"></polyline>
+                            </svg>
+                        </button>
+                        <button type="button" class="btn btn--outline btn--block btn--return-track-order is-hidden" id="btn-track-return-order">
+                            <span>Return / Exchange</span>
+                        </button>
+                        <button type="button" class="btn btn--outline btn--block btn--cancel-track-order is-hidden" id="btn-track-cancel-order">
+                            <span>Cancel Order</span>
+                        </button>
+                        <a href="/Store/Shop" class="btn btn--outline btn--block">
+                            <span>Shop More Products</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Official Digital Receipt Modal -->
+    <div class="receipt-modal-overlay" id="receipt-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="receipt-dialog-title">
+        <div class="receipt-modal-container">
+            <div class="receipt-modal-header">
+                <h3 class="receipt-modal-title" id="receipt-dialog-title">Digital Sales Receipt</h3>
+                <button type="button" class="receipt-modal-close" id="btn-receipt-modal-close" aria-label="Close receipt modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="receipt-modal-body">
+                <div class="digital-receipt-doc" id="digital-receipt-doc">
+                    <div class="loading-spinner"></div>
+                    <span>Formatting receipt...</span>
+                </div>
+            </div>
+
+            <div class="receipt-modal-footer">
+                <button type="button" class="btn btn--outline btn--sm" id="btn-print-receipt">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Download Receipt</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Return / Exchange Request Modal -->
+    <div id="customer-rma-modal" class="modal-backdrop review-modal-backdrop is-hidden">
+        <div class="modal-dialog review-modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">Request Return / Exchange</h3>
+                    <p class="modal-subtitle">Submit a request to exchange or return your purchased item.</p>
+                </div>
+                <button type="button" class="modal-close-btn" id="btn-close-customer-rma">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rma-target-item-id" value="" />
+                <div class="modal-field-group is-hidden" id="rma-item-selector-wrap">
+                    <label for="rma-item-selector" class="modal-field-label">Select Item for Return / Exchange:</label>
+                    <select id="rma-item-selector" class="modal-input"></select>
+                </div>
+                <div class="modal-field-group" id="rma-target-item-single-wrap">
+                    <label class="modal-field-label">Selected Item:</label>
+                    <div id="rma-target-item-name" class="rma-target-item-name"></div>
+                    <div id="rma-target-item-spec" class="rma-target-item-spec"></div>
+                </div>
+
+                <div class="modal-field-group">
+                    <label class="modal-field-label">Request Type:</label>
+                    <div class="rma-radio-group">
+                        <label class="rma-radio-label">
+                            <input type="radio" name="customer-rma-type" value="RETURN" checked />
+                            <span>Return for Refund</span>
+                        </label>
+                        <label class="rma-radio-label">
+                            <input type="radio" name="customer-rma-type" value="EXCHANGE" />
+                            <span>Exchange for Size / Color</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-field-group">
+                    <label for="customer-rma-reason" class="modal-field-label">Primary Reason:</label>
+                    <select id="customer-rma-reason" class="modal-input">
+                        <option value="WRONG_SIZE">Wrong Size / Fit Issue</option>
+                        <option value="DEFECTIVE">Defective or Damaged Product</option>
+                        <option value="NOT_AS_DESCRIBED">Item Not as Described</option>
+                        <option value="CHANGED_MIND">Changed Mind / Unused</option>
+                        <option value="OTHER">Other Reason</option>
+                    </select>
+                </div>
+
+                <div class="modal-field-group">
+                    <label for="customer-rma-notes" class="modal-field-label">Details / Explanations:</label>
+                    <textarea id="customer-rma-notes" class="modal-textarea" rows="3" placeholder="Provide any details about the fit issue, defect, or exchange preference..."></textarea>
+                </div>
+
+                <div class="rma-notice-box">
+                    &#9432; Items must be unridden, with all helmet factory tags, visor films, and original packaging intact.
+                </div>
+
+                <div id="customer-rma-error" class="report-alert-danger is-hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn--outline" id="btn-cancel-customer-rma">Cancel</button>
+                <button type="button" class="btn btn--primary" id="btn-submit-customer-rma">Submit Request</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Cancellation Confirmation Modal -->
+    <div id="track-cancel-modal" class="modal-backdrop review-modal-backdrop is-hidden" role="dialog" aria-modal="true">
+        <div class="modal-dialog review-modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">Cancel Order</h3>
+                    <p class="modal-subtitle">Are you sure you want to cancel this order? Reserved stock will be restored immediately.</p>
+                </div>
+                <button type="button" class="modal-close-btn" id="btn-close-track-cancel">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-field-group">
+                    <label class="modal-field-label">Order Number:</label>
+                    <div id="track-cancel-order-num" class="review-modal-product-name"></div>
+                </div>
+                <div class="modal-field-group">
+                    <label for="track-cancel-reason-select" class="modal-field-label">Cancellation Reason:</label>
+                    <select id="track-cancel-reason-select" class="modal-input">
+                        <option value="Changed mind">Changed my mind / No longer needed</option>
+                        <option value="Ordered wrong size or color">Ordered wrong size or color</option>
+                        <option value="Delivery time too long">Delivery time is too long</option>
+                        <option value="Found better alternative">Found a better alternative</option>
+                        <option value="Incorrect shipping address">Incorrect shipping or delivery details</option>
+                        <option value="Other">Other Reason</option>
+                    </select>
+                </div>
+                <div class="modal-field-group">
+                    <label for="track-cancel-notes" class="modal-field-label">Additional Comments (Optional):</label>
+                    <textarea id="track-cancel-notes" class="modal-textarea" rows="2" placeholder="Let us know why you are cancelling..."></textarea>
+                </div>
+                <div id="track-cancel-error" class="report-alert-danger is-hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn--outline" id="btn-cancel-track-cancel-close">Keep Order</button>
+                <button type="button" class="btn btn--primary btn--danger" id="btn-confirm-track-cancel">Confirm Cancellation</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Review Submission Modal -->
+    <div id="track-review-modal" class="modal-backdrop review-modal-backdrop is-hidden" role="dialog" aria-modal="true">
+        <div class="modal-dialog review-modal-dialog">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">Rate &amp; Review Purchased Product</h3>
+                    <p class="modal-subtitle">Share your riding experience with fellow motorcyclists.</p>
+                </div>
+                <button type="button" class="modal-close-btn" id="btn-close-track-review">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="track-review-product-id" value="" />
+                <input type="hidden" id="track-review-order-id" value="" />
+                
+                <div class="modal-field-group">
+                    <label class="modal-field-label">Product</label>
+                    <div id="track-review-product-name" class="review-modal-product-name"></div>
+                </div>
+
+                <div class="modal-field-group">
+                    <label class="modal-field-label">Overall Rating</label>
+                    <div class="review-stars-picker review-modal-stars-container" id="track-review-stars-picker">
+                        <span class="star-pick" data-val="1">&#9733;</span>
+                        <span class="star-pick" data-val="2">&#9733;</span>
+                        <span class="star-pick" data-val="3">&#9733;</span>
+                        <span class="star-pick" data-val="4">&#9733;</span>
+                        <span class="star-pick" data-val="5">&#9733;</span>
+                        <input type="hidden" id="track-review-rating-val" value="5" />
+                    </div>
+                </div>
+
+                <div class="modal-field-group">
+                    <label for="track-review-title" class="modal-field-label">Review Headline:</label>
+                    <input type="text" id="track-review-title" class="modal-input" placeholder="e.g. Outstanding helmet, snug fit, excellent airflow" maxlength="150" />
+                </div>
+
+                <div class="modal-field-group">
+                    <label for="track-review-comment" class="modal-field-label">Detailed Review:</label>
+                    <textarea id="track-review-comment" class="modal-textarea" rows="4" placeholder="How is the wind noise, comfort, visor clarity, or finish quality?"></textarea>
+                </div>
+
+                <div id="track-review-error" class="report-alert-danger is-hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn--outline" id="btn-cancel-track-review-close">Cancel</button>
+                <button type="button" class="btn btn--primary" id="btn-submit-track-review">Submit Review</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Page Specific Script -->
+    <script type="module" src='/Scripts/storefront/track-order.js?v=6'></script>

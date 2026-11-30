@@ -1,0 +1,15 @@
+@model IReadOnlyList<PageLinkItem>
+@if (Model.Count > 1)
+{
+    <nav class="admin-pagination" aria-label="Page navigation">
+        <div class="admin-pagination-pages">
+            @foreach (var link in Model)
+            {
+                if (link.IsEllipsis)
+                { <span class="admin-pagination-ellipsis" aria-hidden="true">…</span> }
+                else
+                { <a href="@link.Url" class="admin-pagination-page @link.CssClass" aria-current="@(link.IsCurrent ? "page" : null)">@link.Number</a> }
+            }
+        </div>
+    </nav>
+}

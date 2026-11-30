@@ -1,0 +1,164 @@
+@model HelmetCartel.Controllers.ReportData
+@using System.Globalization
+@using System.Text.Json
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    string view = ViewBag.View;
+    string preset = ViewBag.Preset;
+    string start = Model.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string end = Model.End.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string metric = ViewBag.Metric;
+    string ReportLink(string dimension, string measure, string? period = null, string? export = null) =>
+        QueryHelpers.AddQueryString("/Admin/Reports", new Dictionary<string, string?>
+        {
+            ["start"] = start, ["end"] = end, ["view"] = dimension, ["metric"] = measure,
+            ["preset"] = period ?? preset, ["export"] = export
+        });
+    var revenue = Model.Daily.Sum(day => day.Revenue);
+    var payments = Model.Daily.Sum(day => day.PaymentCount);
+    var cards = new (string Label, string Value, string Description)[]
+    {
+        ("Period Gross Revenue", $"₱{revenue:N2}", "Completed sales in the selected period"),
+        ("Completed Orders", payments.ToString("N0"), "Paid transactions in the selected period"),
+        ("Average Order Value", $"₱{(payments == 0 ? 0 : revenue / payments):N2}", "Mean revenue per order"),
+        ("Total Warehouse Units", Model.Inventory.Sum(brand => brand.OnHandStock).ToString("N0"), "Physical inventory across brands"),
+        ("Active SKUs", Model.Inventory.Sum(brand => brand.VariantCount).ToString("N0"), "Color and size combinations")
+    };
+    var groups = view switch
+    {
+        "brand" => Model.Breakdown.Brands.Select(x => (Name: x.DimensionName, x.UnitsSold, x.OrderCount, x.Revenue)),
+        "category" => Model.Breakdown.Categories.Select(x => (Name: x.DimensionName, x.UnitsSold, x.OrderCount, x.Revenue)),
+        _ => Model.Items.Select(x => (Name: x.ProductName, x.UnitsSold, x.OrderCount, x.Revenue))
+    };
+    var entries = groups.Select(x => (x.Name, Value: metric == "revenue" ? x.Revenue : metric == "orders" ? x.OrderCount : x.UnitsSold))
+        .Where(x => x.Value > 0).OrderByDescending(x => x.Value).ThenBy(x => x.Name).Take(5).ToArray();
+    var total = entries.Sum(x => x.Value);
+    string[] colors = ["#17181a", "#365d71", "#2f7266", "#996744", "#746685"];
+    string Value(decimal value) => metric == "revenue" ? $"₱{value:N2}" : value.ToString("N0");
+}
+<div class="admin-card-container">
+<div class="admin-page-header">
+    <h1 class="admin-page-title">Analytics &amp; Reports</h1>
+    <div class="admin-header-actions"><a class="btn-pill btn-pill--primary" href="@ReportLink(view, metric, export: "csv")">Export CSV</a></div>
+</div>
+<div class="admin-analytics-toolbar">
+    <div class="admin-date-presets">
+        <nav class="admin-segmented-tabs" aria-label="Report date presets">
+            @foreach (var option in new[] { ("today", "Today"), ("week", "This Week"), ("month", "This Month"), ("30days", "Last 30 Days") })
+            {
+                <a class="admin-tab-btn @(preset == option.Item1 ? "active" : "")" aria-current="@(preset == option.Item1 ? "true" : null)"
+                   href="@ReportLink(view, metric, option.Item1)">@option.Item2</a>
+            }
+            <a class="admin-tab-btn @(preset == "custom" ? "active" : "")" href="#report-start">Custom Range</a>
+        </nav>
+    </div>
+    <form method="get" class="admin-date-custom-group">
+        <input type="hidden" name="view" value="@view" /><input type="hidden" name="metric" value="@metric" />
+        <div class="admin-date-field"><input id="report-start" class="admin-date-input" aria-label="Start date" type="date" name="start" value="@start" required /></div>
+        <div class="admin-date-field"><input class="admin-date-input" aria-label="End date" type="date" name="end" value="@end" required /></div>
+        <button class="btn-pill btn-pill--primary">Apply Filter</button>
+    </form>
+</div>
+<div class="admin-kpi-grid">
+    @foreach (var card in cards)
+    {
+        <div class="admin-kpi-card">
+            <div class="admin-kpi-label">@card.Label</div>
+            <div class="admin-kpi-value">@card.Value</div>
+            <div class="admin-kpi-desc">@card.Description</div>
+        </div>
+    }
+</div>
+<section class="admin-chart-card" id="sales-performance">
+    <div class="admin-chart-header">
+        <div><h2 class="admin-chart-title">Sales Performance Analytics</h2>
+            <span class="admin-chart-subtitle">Top 5 performers by brand, category, and helmet model</span></div>
+        <div class="admin-chart-controls">
+            <nav class="admin-segmented-tabs" aria-label="Sales grouping">
+                @foreach (var option in new[] { ("item", "Item"), ("brand", "Brand"), ("category", "Category") })
+                {
+                    <a class="admin-tab-btn @(view == option.Item1 ? "active" : "")" aria-current="@(view == option.Item1 ? "true" : null)"
+                       href="@(ReportLink(option.Item1, metric) + "#sales-performance")">@option.Item2</a>
+                }
+            </nav>
+            <nav class="admin-segmented-tabs" aria-label="Sales measure">
+                @foreach (var option in new[] { ("units", "Units Sold"), ("revenue", "Revenue"), ("orders", "Orders") })
+                {
+                    <a class="admin-tab-btn @(metric == option.Item1 ? "active" : "")" aria-current="@(metric == option.Item1 ? "true" : null)"
+                       href="@(ReportLink(view, option.Item1) + "#sales-performance")">@option.Item2</a>
+                }
+            </nav>
+        </div>
+    </div>
+    @if (entries.Length == 0)
+    {
+        <div class="admin-empty-state mvc-chart-empty">
+            <div class="admin-empty-title">No Sales Data Found</div>
+            <p class="admin-empty-desc">No completed transactions recorded for this selection.</p>
+        </div>
+    }
+    else
+    {
+        <div class="mvc-donut-grid">
+            <div class="mvc-donut">
+                <canvas id="salesPerformanceDonut" role="img" aria-label="Sales performance shares among the top five"
+                    data-donut data-labels="@JsonSerializer.Serialize(entries.Select(entry => entry.Name))"
+                    data-values="@JsonSerializer.Serialize(entries.Select(entry => entry.Value))"
+                    data-formatted-values="@JsonSerializer.Serialize(entries.Select(entry => Value(entry.Value)))"
+                    data-colors="@JsonSerializer.Serialize(colors)"></canvas>
+                <div class="mvc-donut-center" aria-hidden="true"><strong>@Value(total)</strong><span>Top 5 total</span></div>
+            </div>
+            <ol class="mvc-donut-legend" aria-label="Sales breakdown" data-donut-legend="salesPerformanceDonut">
+                @for (var i = 0; i < entries.Length; i++)
+                {
+                    <li><button type="button" data-donut-index="@i">
+                        <span aria-hidden="true" class="mvc-donut-key" style="background:@colors[i]"></span>
+                        <span>@entries[i].Name</span><strong>@Value(entries[i].Value)</strong>
+                        <span>@((entries[i].Value / total).ToString("P1"))</span>
+                    </button></li>
+                }
+            </ol>
+        </div>
+    }
+</section>
+<section class="admin-chart-card mvc-report-section">
+    <div class="admin-chart-header"><div><h2 class="admin-chart-title">Daily Sales Performance Log</h2>
+        <span class="admin-chart-subtitle">Daily gross revenue and transaction velocity across the selected period</span></div></div>
+    @if (Model.Daily.Count > 0)
+    {
+        <ul class="mvc-daily-legend" aria-label="Chart series">
+            <li class="mvc-daily-legend__revenue">Gross revenue (₱)</li>
+            <li class="mvc-daily-legend__orders">Completed payments</li>
+        </ul>
+        <div class="mvc-daily-chart">
+            <canvas id="mvcDailySalesChart" role="img" aria-label="Daily sales and completed payments"
+                data-labels="@JsonSerializer.Serialize(Model.Daily.Select(day => day.SalesDate.ToString("MMM d")))"
+                data-revenue="@JsonSerializer.Serialize(Model.Daily.Select(day => day.Revenue))"
+                data-orders="@JsonSerializer.Serialize(Model.Daily.Select(day => day.PaymentCount))"></canvas>
+        </div>
+    }
+    else
+    {
+        <p class="admin-empty-state mvc-chart-empty">No daily sales in the selected dates.</p>
+    }
+</section>
+<section class="admin-chart-card mvc-report-section">
+    <div class="admin-chart-header"><div><h2 class="admin-chart-title">Brand Inventory Health Breakdown</h2>
+        <span class="admin-chart-subtitle">Stock and low-stock variants by brand</span></div></div>
+    <div class="mvc-table-scroll"><table class="admin-table">
+        <thead><tr><th>Brand</th><th>SKUs</th><th>On hand</th><th>Available</th><th>Low stock</th></tr></thead>
+        <tbody>
+        @foreach (var brand in Model.Inventory)
+        {
+            <tr><td>@brand.Brand</td><td>@brand.VariantCount</td><td>@brand.OnHandStock</td><td>@brand.AvailableStock</td><td>@brand.LowStockCount</td></tr>
+        }
+        </tbody>
+    </table></div>
+</section>
+</div>
+@section Scripts {
+    <script src="/Scripts/vendor/chart.umd.js"></script>
+    <script src="/js/admin-donuts.js" asp-append-version="true"></script>
+    <script src="/js/report-chart.js" asp-append-version="true"></script>
+}
+

@@ -1,0 +1,144 @@
+@model HelmetCartel.Controllers.DashboardData
+@using System.Text.Json
+@using HelmetCartelOrderingAndManagementSys.Infrastructure
+@{
+    decimal? Metric(string key) => Model.Metrics.TryGetValue(key, out var value) && value != null ? Convert.ToDecimal(value) : null;
+    var metrics = new (string Title, string Key, string Previous, string Description, bool Currency, bool Invert)[]
+    {
+        ("Total Stock", "onHandStock", "yesterdayOnHandStock", "Physical units in warehouse", false, false),
+        ("Available Stock", "availableStock", "yesterdayAvailableStock", "Ready for online and in-store sale", false, false),
+        ("Low Stock Alerts", "lowStockCount", "yesterdayLowStockCount", "Variants at or below reorder threshold", false, true),
+        ("Active Orders", "activeOrders", "yesterdayOrdersCount", "Pending fulfillment or ready for pickup", false, false),
+        ("Today's Revenue", "todayRevenue", "yesterdayRevenue", "Online and POS completed sales today", true, false)
+    };
+    var days = Enumerable.Range(-29, 30).Select(day => Model.Today.AddDays(day)).ToArray();
+    var hours = Enumerable.Range(0, 24).ToArray();
+    var hourly = Model.Hourly.ToDictionary(row => row.SaleHour, row => row.Revenue);
+    var daily = Model.Daily.ToDictionary(row => row.SalesDate.Date, row => row.Revenue);
+    var week = days.TakeLast(7).ToArray();
+}
+<div class="admin-card-container">
+    <div class="admin-page-header">
+        <h1 class="admin-page-title">Operations Dashboard</h1>
+        <div class="admin-header-actions">
+            <a class="btn-pill btn-pill--primary" href="/Admin/Inventory">Manage Inventory</a>
+            <a class="btn-pill btn-pill--outline" href="/Admin/Orders">View Orders</a>
+        </div>
+    </div>
+    <div class="admin-kpi-grid">
+        @foreach (var item in metrics.Where(item => !item.Currency || User.IsInRole("Admin")))
+        {
+            var value = Metric(item.Key) ?? 0;
+            <div class="admin-kpi-card">
+                <div class="admin-kpi-label">@item.Title</div>
+                <div class="admin-kpi-value @(item.Invert && value > 0 ? "admin-kpi-value--critical" : "")">@(item.Currency ? "₱" + value.ToString("N2") : value.ToString("N0"))</div>
+                @Html.Raw(TrendHelper.RenderTrend(value, Metric(item.Previous), "previous day", invertSentiment: item.Invert, isCurrency: item.Currency))
+                <div class="admin-kpi-desc">@item.Description</div>
+            </div>
+        }
+    </div>
+    <div class="admin-charts-grid">
+        @if (User.IsInRole("Admin"))
+        {
+            <section class="admin-chart-card">
+                <div class="admin-chart-header">
+                    <div><h2 class="admin-chart-title">Revenue &amp; Order Velocity</h2>
+                        <span class="admin-chart-subtitle" id="velocityTimeframeSubtitle">7-day performance across online and POS transactions</span></div>
+                    <div class="admin-segmented-tabs" role="group" aria-label="Revenue period">
+                        <button type="button" class="admin-tab-btn" data-timeframe="day" aria-pressed="false">Day</button>
+                        <button type="button" class="admin-tab-btn active" data-timeframe="week" aria-pressed="true">Week</button>
+                        <button type="button" class="admin-tab-btn" data-timeframe="month" aria-pressed="false">Month</button>
+                    </div>
+                </div>
+                <div class="admin-chart-body">
+                    <canvas id="salesVelocityChart" role="img" aria-label="Revenue over the selected period"
+                            data-day-labels="@JsonSerializer.Serialize(hours.Select(hour => Model.Today.AddHours(hour).ToString("h tt")))"
+                            data-day-values="@JsonSerializer.Serialize(hours.Select(hour => hourly.GetValueOrDefault(hour)))"
+                            data-week-labels="@JsonSerializer.Serialize(week.Select(date => date.ToString("MMM dd")))"
+                            data-week-values="@JsonSerializer.Serialize(week.Select(date => daily.GetValueOrDefault(date)))"
+                            data-month-labels="@JsonSerializer.Serialize(days.Select(date => date.ToString("MMM dd")))"
+                            data-month-values="@JsonSerializer.Serialize(days.Select(date => daily.GetValueOrDefault(date)))"></canvas>
+                </div>
+            </section>
+        }
+        <section class="admin-chart-card">
+            <div class="admin-chart-header">
+                <div><h2 class="admin-chart-title">Inventory by Brand</h2>
+                    <span class="admin-chart-subtitle">Available stock by helmet brand</span></div>
+            </div>
+            @{
+                var brands = Model.Inventory.Where(brand => brand.AvailableStock > 0).ToArray();
+                var stockTotal = brands.Sum(brand => brand.AvailableStock);
+                string[] brandColors = ["#18181B", "#3F3F46", "#71717A", "#A1A1AA", "#D4D4D8"];
+            }
+            @if (brands.Length > 0)
+            {
+                <div class="mvc-donut mvc-donut--inventory">
+                    <canvas id="brandDistributionChart" role="img" aria-label="Available inventory shares by brand"
+                            data-donut data-labels="@JsonSerializer.Serialize(brands.Select(brand => brand.Brand))"
+                            data-values="@JsonSerializer.Serialize(brands.Select(brand => brand.AvailableStock))"
+                            data-formatted-values="@JsonSerializer.Serialize(brands.Select(brand => $"{brand.AvailableStock:N0} units"))"
+                            data-colors="@JsonSerializer.Serialize(brandColors)"></canvas>
+                </div>
+                <ul class="mvc-brand-legend" data-donut-legend="brandDistributionChart" aria-label="Inventory by brand">
+                    @for (var i = 0; i < brands.Length; i++)
+                    {
+                        <li><button type="button" data-donut-index="@i">
+                            <span class="mvc-donut-key" aria-hidden="true" style="background-color:@brandColors[i % brandColors.Length]"></span>
+                            @brands[i].Brand <strong>@(((decimal)brands[i].AvailableStock / stockTotal).ToString("P1"))</strong>
+                        </button></li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="admin-empty-state">No available inventory.</p>
+            }
+        </section>
+    </div>
+    <section class="admin-chart-card">
+        <div class="admin-chart-header"><div><h2 class="admin-chart-title">Recent Activity Feed</h2>
+            <span class="admin-chart-subtitle">Orders, payments, and inventory movements</span></div></div>
+        <ul class="admin-activity-list">
+            @foreach (var row in Model.Activity)
+            {
+                var type = Convert.ToString(row.GetValueOrDefault("activityType")) ?? "";
+                var reference = Convert.ToString(row.GetValueOrDefault("reference")) ?? "";
+                var query = Uri.EscapeDataString(reference);
+                var inspect = type.Contains("order", StringComparison.OrdinalIgnoreCase) ? $"/Admin/OrderDetail?orderNumber={query}"
+                    : type.Contains("payment", StringComparison.OrdinalIgnoreCase) ? $"/Admin/OrderDetail?paymentRef={query}"
+                    : type.Contains("stock", StringComparison.OrdinalIgnoreCase) ? $"/Admin/Inventory?search={query}"
+                    : $"/Admin/Orders?search={query}";
+                <li class="admin-activity-item">
+                    <div class="admin-activity-rail" aria-hidden="true"><span class="admin-activity-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h12M4 18h8"/></svg>
+                    </span></div>
+                    <div class="admin-activity-content">
+                        <div class="admin-activity-heading">
+                            <div class="admin-activity-heading-left">
+                                <span class="admin-activity-actor">@row.GetValueOrDefault("actor")</span>
+                                <span class="admin-activity-type">@type</span>
+                            </div>
+                            @if (row.GetValueOrDefault("createdAt") is DateTime timestamp)
+                            { <span class="admin-activity-time">@timestamp.ToString("MMM d, yyyy · h:mm tt")</span> }
+                        </div>
+                        <div class="admin-activity-detail-card">
+                            <div class="admin-activity-detail-body"><span class="admin-activity-ref">@reference</span>
+                                <span class="admin-activity-detail">@row.GetValueOrDefault("detail")</span></div>
+                            <a class="admin-activity-inspect-btn" href="@inspect">Inspect</a>
+                        </div>
+                    </div>
+                </li>
+            }
+            @if (Model.Activity.Count == 0)
+            { <li class="admin-empty-state">No recent operations logged.</li> }
+        </ul>
+        @if (Model.Activity.Count == 8)
+        { <div class="admin-activity-footer"><button type="button" id="btnLoadMoreActivities" class="admin-btn admin-btn--outline admin-activity-load-more">Load More Activities</button></div> }
+    </section>
+</div>
+@section Scripts {
+    <script src="/Scripts/vendor/chart.umd.js"></script>
+    <script src="/js/admin-donuts.js" asp-append-version="true"></script>
+    <script src="/Scripts/admin/dashboard.js" asp-append-version="true"></script>
+}

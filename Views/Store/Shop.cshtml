@@ -1,0 +1,252 @@
+@model HelmetCartel.Storefront.StoreCatalog
+@using HelmetCartel.Storefront
+@{ ViewData["Title"] = "Shop Helmets & Riding Gear"; }
+@{
+ var CatalogHeading = Model.Heading;
+ var SelectedCategory = Model.Filter.Category ?? "all";
+ var IsAllBrandsActive = string.IsNullOrEmpty(Model.Filter.Brand);
+ bool IsBrandActive(string brand) => (Model.Filter.Brand ?? "").Split(',').Contains(brand, StringComparer.OrdinalIgnoreCase);
+ bool IsCategoryActive(string category) => category.Equals(SelectedCategory,StringComparison.OrdinalIgnoreCase);
+ string PageUrl(int number) => Context.Request.Path + QueryString.Create(Context.Request.Query.Where(pair => pair.Key != "page").Append(new("page", number.ToString())));
+}
+@functions {
+ string Badge(HelmetCartelOrderingAndManagementSys.Models.DTOs.ProductListDto p) => System.Net.WebUtility.HtmlDecode(p.DiscountBadgeText);
+ Microsoft.AspNetCore.Html.IHtmlContent Stars(decimal rating) => Html.Raw(StoreDetail.Stars(rating));
+}
+<div class="container shop-catalog-container">
+        
+        <nav class="shop-breadcrumb" aria-label="Breadcrumb">
+            <a href="/" class="shop-breadcrumb__link">Home</a>
+            <svg class="shop-breadcrumb__icon" viewBox="0 0 24 24" fill="none" stroke-width="2">
+                <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+            <span class="shop-breadcrumb__current">Shop</span>
+        </nav>
+
+        <button type="button" class="shop-mobile-filter-toggle" id="shop-mobile-filter-toggle" aria-controls="shop-filter-panel" aria-expanded="false">
+            <span>Filters</span>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"></line><line x1="7" y1="12" x2="17" y2="12"></line><line x1="10" y1="17" x2="14" y2="17"></line></svg>
+        </button>
+        <div class="shop-catalog-layout">
+            
+            
+
+<aside class="shop-filter-card" id="shop-filter-panel">
+    <!-- Header with sliders icon -->
+    <div class="shop-filter-header">
+        <h3 class="shop-filter-title">Filters</h3>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shop-breadcrumb__icon">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+    </div>
+
+    <!-- Category Filter List (Collapsible Accordion) -->
+    <div class="filter-accordion-header" id="filter-categories-header" role="button" tabindex="0" aria-expanded="true">
+        <span>Categories</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="accordion-chevron"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </div>
+    <div class="filter-categories-list filter-accordion-content" id="filter-categories-container">
+        <a href="/Store/Shop" class="filter-category-item @(SelectedCategory == "all" ? "active" : "")" data-category="all">
+            <span>All Categories</span>
+            <svg class="shop-breadcrumb__icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </a>
+        @for (var index = 0; index < Model.Categories.Count; index++) {
+ var item = Model.Categories[index];
+
+                <a href='/Store/Shop?category=@(Uri.EscapeDataString((string)item.Slug))' 
+                   class='filter-category-item @(IsCategoryActive((string)item.Slug) ? "active" : "")' 
+                   data-category='@(((string)item.Slug))'>
+                    <span>@(((string)item.Name))</span>
+                    <svg class="shop-breadcrumb__icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </a>
+            
+}
+    </div>
+
+    <hr class="filter-section-divider" />
+
+    <!-- Brand Section -->
+    <div class="filter-accordion-header">
+        <span>Brands</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="accordion-chevron"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </div>
+    <div class="filter-brands-list filter-accordion-content" id="filter-brands-container">
+        <a href="/Store/Shop" class="filter-brand-btn @(IsAllBrandsActive ? "active" : "")" data-brand="all">All Brands</a>
+        @for (var index = 0; index < Model.Brands.Count; index++) {
+ var item = Model.Brands[index];
+
+                <a href='/Store/Shop?brand=@(Uri.EscapeDataString((string)item.Name))' 
+                   class='filter-brand-btn @(IsBrandActive((string)item.Name) ? "active" : "")' 
+                   data-brand='@(((string)item.Name))'
+                   title='@("Filter by " + ((string)item.Name))'>
+                    @(((string)item.Name))
+                </a>
+            
+}
+    </div>
+
+    <hr class="filter-section-divider" />
+
+    <!-- Price Section -->
+    <div class="filter-accordion-header">
+        <span>Price</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="accordion-chevron"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </div>
+    <div class="filter-price-slider-wrap filter-accordion-content">
+        <div class="dual-range-slider-container">
+            <div class="dual-range-track-bg"></div>
+            <div class="dual-range-progress" id="dual-range-progress"></div>
+            <input type="range" class="dual-range-input dual-range-min" id="price-range-min" min="0" max="99999" value="0" step="1" aria-label="Minimum Price" title="Minimum Price: &#8369;0" />
+            <input type="range" class="dual-range-input dual-range-max" id="price-range-max" min="1" max="100000" value="100000" step="1" aria-label="Maximum Price" title="Maximum Price: &#8369;100,000" />
+        </div>
+        <div class="filter-price-labels">
+            <div class="filter-price-input-wrap" title="Minimum Price Selector">
+                <span class="filter-price-prefix">&#8369;</span>
+                <input type="number" id="price-min-input" class="filter-price-input" min="0" max="99999" step="1" value="0" placeholder="0" aria-label="Minimum Price" title="Minimum Price (&#8369;)" />
+            </div>
+            <span class="filter-price-separator">&mdash;</span>
+            <div class="filter-price-input-wrap" title="Maximum Price Selector">
+                <span class="filter-price-prefix">&#8369;</span>
+                <input type="number" id="price-max-input" class="filter-price-input" min="1" max="100000" step="1" value="100000" placeholder="100000" aria-label="Maximum Price" title="Maximum Price (&#8369;)" />
+            </div>
+        </div>
+    </div>
+
+    <hr class="filter-section-divider" />
+
+    <!-- Colors Section -->
+    <div class="filter-accordion-header">
+        <span>Colors</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="accordion-chevron"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </div>
+    <div class="filter-colors-grid filter-accordion-content">
+        <!-- 1. Color Picker as first element -->
+        <label class="filter-color-swatch swatch--picker" id="swatch-color-picker-label" title="Custom Color Picker" aria-label="Custom Color Picker">
+            <input type="color" id="filter-color-picker-input" class="filter-color-picker-native" value="#222222" title="Choose Custom Color" />
+            <svg class="color-picker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+            </svg>
+        </label>
+        <button type="button" class="filter-color-swatch swatch--black" data-color="Black" title="Matte Black" aria-label="Matte Black" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--white" data-color="White" title="Gloss White" aria-label="Gloss White" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--grey" data-color="Grey" title="Titanium Grey" aria-label="Titanium Grey" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--red" data-color="Red" title="Corsa Racing Red" aria-label="Corsa Racing Red" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--blue" data-color="Blue" title="Metallic Blue" aria-label="Metallic Blue" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--yellow" data-color="Yellow" title="Hi-Vis Fluo Yellow" aria-label="Hi-Vis Fluo Yellow" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--orange" data-color="Orange" title="Racing Orange" aria-label="Racing Orange" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--olive" data-color="Green" title="Military Olive" aria-label="Military Olive" aria-pressed="false"></button>
+        <button type="button" class="filter-color-swatch swatch--cyan" data-color="Cyan" title="Slate Cyan" aria-label="Slate Cyan" aria-pressed="false"></button>
+    </div>
+
+    <hr class="filter-section-divider" />
+
+    <!-- Size Section -->
+    <div class="filter-accordion-header">
+        <span>Size</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="accordion-chevron"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </div>
+    <div class="filter-sizes-grid filter-accordion-content">
+        <button type="button" class="filter-size-pill" data-size="XS" aria-pressed="false">XS</button>
+        <button type="button" class="filter-size-pill" data-size="S" aria-pressed="false">S</button>
+        <button type="button" class="filter-size-pill" data-size="M" aria-pressed="false">M</button>
+        <button type="button" class="filter-size-pill" data-size="L" aria-pressed="false">L</button>
+        <button type="button" class="filter-size-pill" data-size="XL" aria-pressed="false">XL</button>
+        <button type="button" class="filter-size-pill" data-size="2XL" aria-pressed="false">2XL</button>
+        <button type="button" class="filter-size-pill" data-size="3XL" aria-pressed="false">3XL</button>
+    </div>
+
+    <!-- Apply Filter Button -->
+    <button type="button" class="btn--apply-filters" id="btn-apply-filters">
+        <span>Apply Filter</span>
+        <svg class="btn-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="7" y1="17" x2="17" y2="7"></line>
+            <polyline points="7 7 17 7 17 17"></polyline>
+        </svg>
+    </button>
+    <button type="button" class="btn btn--outline btn--clear-filters" id="btn-clear-all-filters">Clear all filters</button>
+</aside>
+
+
+            <!-- Product Listing (3 Columns) -->
+            <section>
+                <!-- Catalog Header -->
+                <div class="shop-header">
+                    <h1 class="shop-header__title">@((CatalogHeading))</h1>
+                    <div class="shop-header__meta">
+                        <span id="shop-products-count">@Model.CountLabel</span>
+                        <div class="shop-header__sort" id="shop-sort-dropdown-wrap">
+                            <button type="button" class="shop-sort-btn" id="shop-sort-btn" aria-label="Sort products">
+                                <span>Sort by: <strong id="current-sort-label">Most Popular</strong></span>
+                                <svg class="shop-header__sort-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </button>
+                            <div class="shop-sort-menu" id="shop-sort-menu">
+                                <button type="button" class="shop-sort-option active" data-sort="popular">Most Popular</button>
+                                <button type="button" class="shop-sort-option" data-sort="price_asc">Price: Low to High</button>
+                                <button type="button" class="shop-sort-option" data-sort="price_desc">Price: High to Low</button>
+                                <button type="button" class="shop-sort-option" data-sort="newest">Newest Arrivals</button>
+                                <button type="button" class="shop-sort-option" data-sort="rating">Customer Rating</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3-Column Product Grid -->
+                <div class="products-grid-3col" id="catalog-products-grid">
+                    @for (var index = 0; index < Model.Products.Items.Count; index++) {
+ var item = Model.Products.Items[index];
+
+                            <article class="product-card product-card--with-favorite" data-product-id='@(item.Id)'>
+                              <a class="product-card__link" href='/Store/ProductDetail?slug=@Uri.EscapeDataString(item.Slug)'>
+                                <div class="product-card__img-wrap">
+                                    <img src='@(((Convert.ToString(item.MainImageUrl))))' alt='@((Convert.ToString(item.Name)))' class="product-card__img" decoding="async" loading='@(index < 3 ? "eager" : "lazy")' />
+                                </div>
+                                <h3 class="product-card__title">@((Convert.ToString(item.Name)))</h3>
+                                <p class="product-card__description">@((Convert.ToString(item.Description)))</p>
+                                <div class="product-card__rating">
+                                    <div class="stars">
+                                        @(Stars((decimal)item.Rating))
+                                    </div>
+                                    <span class="rating-score">@(item.Rating.ToString("0.0"))/5 (@(item.ReviewCount))</span>
+                                </div>
+                                <div class="product-card__pricing">
+                                    <span class="price-current">₱@item.EffectivePrice.ToString("N0")</span>
+@if(item.EffectivePrice < item.BasePrice) { <span class="price-original">₱@item.BasePrice.ToString("N0")</span><span class="discount-badge">@Badge(item)</span> }
+                                </div>
+                              </a>
+                              <button type="button" class="product-card__fav-btn" data-fav-id='@(item.Id)' aria-label="Toggle Wishlist" title="Save to Wishlist">
+                                  <svg class="heart-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                              </button>
+                            </article>
+                        
+}
+                    @if (Model.Products.Items.Count == 0) {
+<div class="empty-catalog-message">
+                        <p>No helmets match your selected filters.</p>
+                        <a href="/Store/Shop" class="btn btn--outline btn--sm">View All Helmets</a>
+                    </div>
+}
+                </div>
+
+                
+                @if (Model.Products.TotalPages > 1) {
+ <nav class="catalog-pagination" aria-label="Catalog pages">
+ @if (Model.Products.Page > 1) { <a class="pagination-btn" href="@PageUrl(Model.Products.Page-1)">Previous</a> }
+ <span>Page @Model.Products.Page of @Model.Products.TotalPages</span>
+ @if (Model.Products.Page < Model.Products.TotalPages) { <a class="pagination-btn" href="@PageUrl(Model.Products.Page+1)">Next</a> }
+ </nav>
+ }
+            </section>
+        </div>
+    </div>
+
+    <script type="module" src='/Scripts/storefront/storefront.js?v=20261004'></script>

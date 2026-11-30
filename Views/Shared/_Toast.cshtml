@@ -1,0 +1,5 @@
+@if (TempData["ToastMessage"] is string message)
+{
+    <div id="account-notice" data-message="@message" data-type="@(TempData["ToastType"] ?? "info")"></div>
+    <script type="module" src="/js/account-toast.js"></script>
+}

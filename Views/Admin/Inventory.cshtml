@@ -1,0 +1,87 @@
+@model AdminTablePage<AdminInventoryVariantDto>
+@{
+    var request = Context.Request;
+    var selected = request.Query["stockStatus"].ToString();
+    if (string.IsNullOrEmpty(selected)) selected = "active";
+    var tabs = new[] { ("all", "All"), ("active", "Active"), ("inactive", "Inactive"), ("in_stock", "In Stock"), ("low_stock", "Low Stock"), ("out_of_stock", "Out of Stock") };
+}
+<div class="admin-card-container">
+    <div class="admin-page-header">
+        <div class="admin-page-title-row"><h1 class="admin-page-title">Inventory Operations</h1></div>
+        <div class="admin-header-actions"><nav class="admin-segmented-tabs" aria-label="Inventory view">
+            <a class="admin-tab-btn active" href="/Admin/Inventory" aria-current="page">Active Stock</a>
+            <a class="admin-tab-btn" href="/Admin/Inventory?view=audit">Stock In History</a>
+        </nav></div>
+    </div>
+    <div class="admin-filters-bar inventory">
+        <div class="admin-filters-left"><nav class="admin-segmented-tabs" aria-label="Stock status">
+            @foreach (var (status, label) in tabs)
+            {
+                <a class="admin-tab-btn @(selected == status ? "active" : "")" aria-current="@(selected == status ? "true" : null)"
+                   href="@AdminTableLinks.Change(request, ("stockStatus", status), ("page", null))">@label</a>
+            }
+        </nav></div>
+        <form method="get" class="mvc-admin-filter-form" data-submit-on-filter-change>
+            <input type="hidden" name="stockStatus" value="@selected" />
+            <input type="hidden" name="productId" value="@request.Query["productId"]" />
+            <input type="hidden" name="search" value="@request.Query["search"]" />
+            <partial name="~/Views/Admin/_CatalogFilters.cshtml" />
+            <noscript><button class="btn-pill-sm btn-pill--primary">Apply Filters</button></noscript>
+            @if (request.Query.Count > 0) { <a href="/Admin/Inventory" class="btn-pill-sm btn-pill--outline">Clear</a> }
+        </form>
+    </div>
+    <div class="admin-meta-top">Showing @Model.First–@Model.Last of @Model.Total variants (@(((long)ViewBag.AvailableUnits).ToString("N0")) total units)</div>
+    <div class="admin-table-wrapper"><table class="admin-table">
+        <colgroup>
+                        <col class="col-thumb" />
+                        <col class="col-model" />
+                        <col class="col-category" />
+                        <col class="col-color" />
+                        <col class="col-size" />
+                        <col class="col-stock" />
+                        <col class="col-price" />
+                        <col class="col-sku" />
+                        <col class="col-status" />
+                        <col class="col-actions" />
+                    </colgroup>
+        <thead><tr><th>Image</th><th>Brand &amp; Helmet Model</th><th>Category</th><th>Color</th><th>Size</th><th>Stock</th><th>Price</th><th>SKU</th><th>Stock Status</th><th class="admin-table-align-right">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            var image = CatalogImageHelper.GetUrl(row.MainImageUrl) ?? "/Content/images/placeholder-helmet.png";
+            var state = !row.IsActive ? ("Inactive", "inactive") : row.AvailableStock == 0 ? ("Out of Stock", "out-of-stock")
+                : row.AvailableStock <= row.ReorderPoint ? ("Low Stock", "low-stock") : ("In Stock", "in-stock");
+            <tr>
+                <td><div class="admin-thumb-container"><img class="admin-thumb-img" loading="lazy" src="@image" alt="" /></div></td>
+                <td><div class="admin-variant-cell"><span class="admin-cell-mono-muted">@row.BrandName</span><span class="admin-cell-name">@row.ProductName</span></div></td>
+                <td>@row.CategoryName</td><td>@row.Color</td><td><span class="admin-size-badge">@row.Size</span></td>
+                <td><strong class="admin-cell-stock">@row.AvailableStock</strong><div class="admin-cell-mono-muted">@row.CurrentStock on hand · @row.ReservedStock reserved</div></td>
+                <td class="admin-cell-price">&#8369;@row.EffectivePrice.ToString("N2")</td>
+                <td><a class="admin-cell-sku" href="/Admin/Inventory?view=audit&amp;variantId=@row.VariantId">@row.SKU</a></td>
+                <td><span class="admin-badge admin-badge--@state.Item2">@state.Item1</span></td>
+                <td class="admin-table-align-right">
+                    <div class="admin-actions-cell admin-actions-cell--right">
+                        <form data-mvc-api="/api/v1/admin/inventory/variants/@row.VariantId/toggle-active" data-method="POST">
+                            <button class="btn-pill-sm btn-pill--outline">@(row.IsActive ? "Deactivate" : "Activate")</button><output role="status"></output>
+                        </form>
+                        <button type="button" class="btn-pill-sm btn-pill--outline" data-open-dialog="adjust-stock-@row.VariantId">Adjust Stock</button>
+                    </div>
+                    <dialog class="admin-modal mvc-admin-dialog" id="adjust-stock-@row.VariantId" aria-labelledby="adjust-title-@row.VariantId">
+                        <div class="admin-modal-header"><h2 class="admin-modal-title" id="adjust-title-@row.VariantId">Adjust Stock</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+                        <p>@row.ProductName · @row.Size · @row.SKU</p>
+                        <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/inventory/adjust" data-method="POST">
+                            <input type="hidden" name="variantId" data-number value="@row.VariantId" />
+                            <label class="admin-form-group"><span class="admin-form-label">Quantity change</span><input class="admin-form-input" type="number" name="quantityChanged" required /></label>
+                            <label class="admin-form-group"><span class="admin-form-label">Reference</span><input class="admin-form-input" name="referenceNumber" maxlength="100" /></label>
+                            <label class="admin-form-group"><span class="admin-form-label">Notes</span><textarea class="admin-form-textarea" name="notes" required maxlength="500"></textarea></label>
+                            <output role="status"></output><div class="admin-modal-footer"><button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button><button class="btn-pill btn-pill--primary">Save Adjustment</button></div>
+                        </form>
+                    </dialog>
+                </td>
+            </tr>
+        }
+        @if (Model.Total == 0) { <tr><td colspan="10" class="admin-empty-state">No variants match these filters.</td></tr> }
+        </tbody>
+    </table></div>
+    <partial name="~/Views/Admin/_AdminPagination.cshtml" model="AdminTableLinks.Pages(request, Model.Page, Model.Pages)" />
+</div>

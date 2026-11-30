@@ -1,0 +1,106 @@
+@model AdminTablePage<AdminCatalogItemDto>
+@{
+    var request = Context.Request;
+    var selected = request.Query["status"].ToString();
+    var tabs = new[] { ("", "All Products"), ("published_active", "Active"), ("published_inactive", "Inactive"), ("drafts", "Draft") };
+    var canEdit = User.IsInRole("Admin");
+}
+<div class="admin-card-container">
+    <div class="admin-page-header">
+        <div class="admin-page-title-row"><h1 class="admin-page-title">Product Catalog</h1></div>
+        @if (canEdit) { <div class="admin-header-actions"><a href="/Admin/CatalogItem" class="btn-pill btn-pill--primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    <span>Add Helmet Model</span>
+                </a></div> }
+    </div>
+    <div class="admin-filters-bar">
+        <div class="admin-filters-left"><nav class="admin-segmented-tabs" aria-label="Product status">
+            @foreach (var (status, label) in tabs)
+            {
+                <a class="admin-tab-btn @(selected == status ? "active" : "")" aria-current="@(selected == status ? "true" : null)"
+                   href="@AdminTableLinks.Change(request, ("status", status), ("page", null))">@label</a>
+            }
+        </nav></div>
+        <form method="get" class="mvc-admin-filter-form" data-submit-on-filter-change>
+            <input type="hidden" name="status" value="@selected" />
+            <input type="hidden" name="search" value="@request.Query["search"]" />
+            <partial name="~/Views/Admin/_CatalogFilters.cshtml" />
+            <noscript><button class="btn-pill-sm btn-pill--primary">Apply Filters</button></noscript>
+            @if (request.Query.Count > 0) { <a href="/Admin/Catalog" class="btn-pill-sm btn-pill--outline">Clear</a> }
+        </form>
+    </div>
+    <div class="admin-meta-top">Showing @Model.First–@Model.Last of @Model.Total models</div>
+    <div class="admin-table-wrapper"><table class="admin-table admin-table-catalog">
+        <colgroup>
+                    <col class="col-thumb" />
+                    <col class="col-model catalog" />
+                    <col class="col-brand" />
+                    <col class="col-category-style" />
+                    <col class="col-pricing" />
+                    <col class="col-status" />
+                    <col class="col-status" />
+                    <col class="col-actions catalog" />
+                </colgroup>
+        <thead><tr><th>Image</th><th>Helmet Model</th><th>Brand</th><th>Category</th><th>Pricing</th><th>Variants</th><th>Status</th><th class="admin-table-align-right">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var product in Model.Rows)
+        {
+            var state = product.PublicationStatus == "Published" ? product.IsActive ? "Active" : "Inactive" : product.PublicationStatus;
+            var image = CatalogImageHelper.GetUrl(product.MainImageUrl) ?? "/Content/images/placeholder-helmet.png";
+            <tr>
+                <td><div class="admin-thumb-container"><img class="admin-thumb-img" loading="lazy" src="@image" alt="" /></div></td>
+                <td><span class="admin-cell-name">@product.Name</span></td><td>@product.Brand</td><td>@product.Category</td>
+                <td><span class="admin-cell-price">&#8369;@product.CalculatedEffectivePrice.ToString("N2")</span>
+                    @if (product.CalculatedEffectivePrice < product.BasePrice)
+                    { <div class="admin-cell-mono-muted"><s>&#8369;@product.BasePrice.ToString("N2")</s></div> }
+                </td>
+                <td><span class="admin-size-badge">@product.VariantCount</span></td>
+                <td><span class="admin-badge admin-badge--@state?.ToLowerInvariant()">@state</span></td>
+                <td class="admin-table-align-right">
+                    <div class="admin-actions-cell admin-actions-cell--right">
+                        @if (product.IsActive && product.PublicationStatus == "Published")
+                        {
+                            <button type="button" class="btn-pill-sm btn-pill--outline" data-open-dialog="catalog-preview"
+                                    data-preview-url="/Store/ProductDetail?slug=@Uri.EscapeDataString(product.Slug)">Preview</button>
+                        }
+                        @if (canEdit)
+                        {
+                            <a class="btn-pill-sm btn-pill--outline" href="/Admin/CatalogItem?id=@product.Id">Edit</a>
+                            <button type="button" class="btn-pill-sm btn-pill--outline btn-pill--danger" data-open-dialog="delete-model-@product.Id">Delete</button>
+                        }
+                        else
+                        {
+                            <a class="btn-pill-sm btn-pill--outline" href="/Admin/Inventory?productId=@product.Id&amp;stockStatus=all">View Stock</a>
+                        }
+                    </div>
+                    @if (canEdit)
+                    {
+                        <dialog class="admin-modal mvc-admin-dialog" id="delete-model-@product.Id" aria-labelledby="delete-title-@product.Id">
+                            <div class="admin-modal-header"><h2 class="admin-modal-title" id="delete-title-@product.Id">Delete Helmet Model</h2>
+                                <button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+                            <p>Remove <strong>@product.Name</strong> from the catalog?</p>
+                            <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/catalog/products/@product.Id" data-method="DELETE">
+                                <output role="status"></output><div class="admin-modal-footer">
+                                    <button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button>
+                                    <button class="btn-pill btn-pill--outline btn-pill--danger">Delete Helmet Model</button>
+                                </div>
+                            </form>
+                        </dialog>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Total == 0) { <tr><td colspan="8" class="admin-empty-state">No models match these filters.</td></tr> }
+        </tbody>
+    </table></div>
+    <partial name="~/Views/Admin/_AdminPagination.cshtml" model="AdminTableLinks.Pages(request, Model.Page, Model.Pages)" />
+</div>
+
+<dialog class="admin-modal mvc-admin-dialog mvc-catalog-preview" id="catalog-preview" aria-labelledby="catalog-preview-title">
+    <div class="admin-modal-header"><h2 class="admin-modal-title" id="catalog-preview-title">Product Detail Preview</h2>
+        <button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+    <iframe title="Storefront product detail"></iframe>
+</dialog>

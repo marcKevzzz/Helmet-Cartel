@@ -1,0 +1,35 @@
+# Build, publish and IDE output
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+TestResults/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.pubxml
+*.pubxml.user
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Database exports and local runtime data
+/HelmetCartelDB_Complete.sql
+*.bak
+*.bacpac
+*.mdf
+*.ldf
+/wwwroot/Content/images/uploads/
+/wwwroot/Content/images/products/helmets/**/*[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9][0-9][0-9]_[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].*

@@ -1,0 +1,98 @@
+@model OrderSummaryDto
+@section Head {
+    <link rel="stylesheet" href="/Content/css/admin/order-detail.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/Content/css/receipts.css" />
+}
+@{
+    var orderStatus = Model.Status switch { "PendingPayment" => "Pending Payment", "ReadyForPickup" => "Ready for Pickup", _ => Model.Status };
+    var orderBadge = Model.Status switch { "PendingPayment" => "pending", "ReadyForPickup" => "ready", _ => Model.Status.ToLowerInvariant() };
+}
+<div class="admin-card-container od-page-container">
+    <header class="od-header">
+        <div class="od-header-left">
+            <a href="/Admin/Orders" class="btn-pill btn-pill--outline">Back to Orders</a>
+            <div class="od-header-title-row"><h1 class="od-order-num">@Model.OrderNumber</h1>
+                <div class="od-status-badges"><span class="admin-badge admin-badge--@orderBadge">@orderStatus</span>
+                    <span class="admin-badge @(Model.PaymentStatus == "Completed" ? "admin-badge--completed" : "admin-badge--pending")">@Model.PaymentStatus</span></div></div>
+            <div class="od-header-date-row">@Model.CreatedAt.ToString("MMM d, yyyy · h:mm tt") · Channel: @(Model.OrderSource == "INSTORE_POS" ? "In-store POS" : "Online")</div>
+        </div>
+        <div class="od-header-actions">
+            <button type="button" class="btn-pill btn-pill--outline" id="mvc-view-receipt" data-open-dialog="order-receipt" data-order-id="@Model.Id">View Receipt</button>
+            @if (Model.ShippingMethod == "Delivery" && Model.Status == "Processing")
+            { <button type="button" class="btn-pill btn-pill--outline" data-open-dialog="dispatch-order">Dispatch Order</button> }
+            <button type="button" class="btn-pill btn-pill--primary" data-open-dialog="update-order">Update Status</button>
+        </div>
+    </header>
+    <div class="od-workspace-grid">
+        <div class="od-main-column">
+            <section class="od-card is-open">
+                <div class="od-card-header"><h2 class="od-card-title">Order Items (@Model.Items.Count)</h2></div>
+                <div class="od-card-body"><div class="admin-table-wrapper mvc-admin-detail-table"><table class="admin-table">
+                    <thead><tr><th>Product</th><th>SKU</th><th>Quantity</th><th>Unit Price</th><th>Total</th></tr></thead>
+                    <tbody>@foreach (var item in Model.Items)
+                    {
+                        var image = CatalogImageHelper.GetUrl(item.ImageUrl ?? item.MainImageUrl) ?? "/Content/images/placeholder-helmet.png";
+                        <tr><td><div class="mvc-admin-order-item"><div class="admin-thumb-container"><img class="admin-thumb-img" src="@image" alt="" /></div>
+                            <div><strong>@item.ProductName</strong><div class="admin-cell-mono-muted">@item.Color · @item.Size</div></div></div></td>
+                            <td class="admin-cell-sku">@item.SKU</td><td>@item.Quantity</td><td>&#8369;@item.UnitPrice.ToString("N2")</td><td>&#8369;@item.TotalPrice.ToString("N2")</td></tr>
+                    }</tbody>
+                </table></div></div>
+            </section>
+            <section class="od-card is-open">
+                <div class="od-card-header"><h2 class="od-card-title">Order Summary</h2></div>
+                <div class="od-card-body">
+                    <dl class="mvc-admin-totals">
+                        <div><dt>Subtotal</dt><dd>&#8369;@Model.Subtotal.ToString("N2")</dd></div>
+                        <div><dt>Discount @Model.VoucherCode</dt><dd>&#8369;@Model.DiscountAmount.ToString("N2")</dd></div>
+                        <div><dt>Shipping</dt><dd>&#8369;@Model.ShippingFee.ToString("N2")</dd></div>
+                        <div><dt>Payment method</dt><dd>@Model.PaymentMethod</dd></div>
+                        <div><dt>Total</dt><dd>&#8369;@Model.TotalAmount.ToString("N2")</dd></div>
+                    </dl>
+                </div>
+            </section>
+        </div>
+        <aside class="od-sidebar-stack" aria-label="Customer and delivery information">
+            <section class="od-sidebar-card"><h2 class="od-sidebar-card-title">Customer</h2><p>@Model.CustomerName</p></section>
+            <section class="od-sidebar-card"><h2 class="od-sidebar-card-title">Contact Information</h2><p>@Model.CustomerEmail</p><p>@Model.CustomerPhone</p></section>
+            <section class="od-sidebar-card"><h2 class="od-sidebar-card-title">Fulfillment Details</h2><strong>@Model.ShippingMethod</strong>
+                @if (Model.ShippingMethod == "Delivery")
+                {
+                    <p>@Model.ShippingAddress @Model.ShippingBarangay @Model.ShippingCity @Model.ShippingProvince @Model.ShippingPostalCode</p>
+                    @if (!string.IsNullOrWhiteSpace(Model.TrackingNumber)) { <p>@Model.Courier · @Model.TrackingNumber</p> }
+                }
+            </section>
+            @if (!string.IsNullOrWhiteSpace(Model.DeliveryNotes))
+            { <section class="od-sidebar-card"><h2 class="od-sidebar-card-title">Notes</h2><p>@Model.DeliveryNotes</p></section> }
+        </aside>
+    </div>
+</div>
+<dialog id="update-order" class="admin-modal mvc-admin-dialog" aria-labelledby="update-order-title">
+    <div class="admin-modal-header"><h2 class="admin-modal-title" id="update-order-title">Update Order Status</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+    <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/orders/@Model.Id/status" data-method="PUT">
+        <label class="admin-form-group"><span class="admin-form-label">Order status</span><select class="admin-form-select" name="status">
+            @foreach (var status in new[] { "PendingPayment", "Processing", "ReadyForPickup", "Shipped", "Delivered", "Completed", "Cancelled" })
+            { <option selected="@(Model.Status == status)">@status</option> }
+        </select></label>
+        <label class="admin-form-group"><span class="admin-form-label">Notes</span><textarea class="admin-form-textarea" name="notes" maxlength="500"></textarea></label>
+        <output role="status"></output><div class="admin-modal-footer"><button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button><button class="btn-pill btn-pill--primary">Save Status</button></div>
+    </form>
+</dialog>
+@if (Model.ShippingMethod == "Delivery" && Model.Status == "Processing")
+{
+    <dialog id="dispatch-order" class="admin-modal mvc-admin-dialog" aria-labelledby="dispatch-order-title">
+        <div class="admin-modal-header"><h2 class="admin-modal-title" id="dispatch-order-title">Dispatch Order</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+        <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/orders/@Model.Id/dispatch" data-method="POST">
+            <label class="admin-form-group"><span class="admin-form-label">Courier</span><input class="admin-form-input" name="courier" value="@Model.Courier" required /></label>
+            <label class="admin-form-group"><span class="admin-form-label">Tracking number</span><input class="admin-form-input" name="trackingNumber" value="@Model.TrackingNumber" required /></label>
+            <label class="admin-form-group"><span class="admin-form-label">Notes</span><textarea class="admin-form-textarea" name="notes" maxlength="500"></textarea></label>
+            <output role="status"></output><div class="admin-modal-footer"><button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button><button class="btn-pill btn-pill--primary">Dispatch Order</button></div>
+        </form>
+    </dialog>
+}
+<dialog id="order-receipt" class="admin-modal mvc-admin-dialog" aria-labelledby="order-receipt-title">
+    <div class="admin-modal-header"><h2 class="admin-modal-title" id="order-receipt-title">Digital Sales Receipt</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+    <div id="mvc-receipt-document" aria-live="polite"></div>
+</dialog>
+@section Scripts {
+    <script type="module" src="/js/admin-order-receipt.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,23 @@
+@model List<Dictionary<string, object>>
+<div class="admin-card-container">
+    <div class="admin-page-header"><div class="admin-page-title-row"><h1 class="admin-page-title">Payments</h1></div></div>
+    <div class="admin-meta-top">Showing @Model.Count payments</div>
+    <div class="admin-table-wrapper"><table class="admin-table">
+        <thead><tr><th>Payment #</th><th>Order #</th><th>Payment Method</th><th>Gateway Reference</th><th>Amount</th><th>Status</th><th>Paid At</th><th>Created At</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            var orderNumber = Convert.ToString(row.GetValueOrDefault("OrderNumber")) ?? "";
+            var status = Convert.ToString(row.GetValueOrDefault("Status"));
+            <tr><td><span class="admin-cell-sku">#@row.GetValueOrDefault("Id")</span></td>
+                <td><a class="admin-cell-sku" href="/Admin/OrderDetail?orderNumber=@Uri.EscapeDataString(orderNumber)">@orderNumber</a></td>
+                <td>@row.GetValueOrDefault("PaymentGateway")</td><td>@row.GetValueOrDefault("GatewayReference")</td>
+                <td class="admin-cell-price">&#8369;@Convert.ToDecimal(row.GetValueOrDefault("Amount")).ToString("N2")</td>
+                <td><span class="admin-badge @(status == "Completed" ? "admin-badge--completed" : "admin-badge--pending")">@status</span></td>
+                <td>@((row.GetValueOrDefault("PaidAt") as DateTime?)?.ToString("g") ?? "—")</td>
+                <td>@((row.GetValueOrDefault("CreatedAt") as DateTime?)?.ToString("g") ?? "—")</td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="8" class="admin-empty-state">No payments found.</td></tr> }
+        </tbody>
+    </table></div>
+</div>

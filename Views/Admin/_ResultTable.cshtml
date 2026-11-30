@@ -1,0 +1,13 @@
+@model IEnumerable<Dictionary<string, object>>
+@if (!Model.Any())
+{
+    <p class="admin-empty-state">No records found.</p>
+}
+else
+{
+    var columns = Model.First().Keys.ToArray();
+    <div class="mvc-table-scroll"><table class="admin-table">
+        <thead><tr>@foreach (var column in columns) { <th scope="col">@System.Text.RegularExpressions.Regex.Replace(column, "([a-z])([A-Z])", "$1 $2")</th> }</tr></thead>
+        <tbody>@foreach (var record in Model) { <tr>@foreach (var column in columns) { <td>@record.GetValueOrDefault(column)</td> }</tr> }</tbody>
+    </table></div>
+}

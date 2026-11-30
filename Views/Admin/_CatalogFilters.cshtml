@@ -1,0 +1,13 @@
+@{
+    var request = Context.Request;
+}
+<select name="brand" class="admin-filter-select" aria-label="Filter by brand">
+    <option value="">All brands</option>
+    @foreach (var row in (List<Dictionary<string, object>>)ViewBag.Brands)
+    { var name = Convert.ToString(row["Name"]); <option selected="@(request.Query["brand"] == name)" value="@name">@name</option> }
+</select>
+<select name="category" class="admin-filter-select" aria-label="Filter by helmet category">
+    <option value="">All categories</option>
+    @foreach (var row in (List<Dictionary<string, object>>)ViewBag.Categories)
+    { var name = Convert.ToString(row["Name"]); <option selected="@(request.Query["category"] == name)" value="@name">@name</option> }
+</select>

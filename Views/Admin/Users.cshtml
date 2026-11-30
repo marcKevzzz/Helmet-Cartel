@@ -1,0 +1,84 @@
+@model AdminTablePage<AdminUserListItemDto>
+@{
+    var request = Context.Request;
+    var selected = request.Query["role"].ToString();
+    var tabs = new[] { ("", "All Users"), ("Admin", "Admins"), ("Staff", "Staff"), ("Customer", "Customers") };
+    _ = int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var signedInId);
+}
+<div class="admin-card-container">
+    <div class="admin-page-header">
+        <div class="admin-page-title-row"><h1 class="admin-page-title">Users &amp; Access Control</h1></div>
+        <div class="admin-header-actions"><button type="button" class="btn-pill btn-pill--primary" data-open-dialog="create-user">Create Account</button></div>
+    </div>
+    <div class="admin-filters-bar">
+        <div class="admin-filters-left"><nav class="admin-segmented-tabs" aria-label="System role">
+            @foreach (var (role, label) in tabs)
+            {
+                <a class="admin-tab-btn @(selected == role ? "active" : "")" aria-current="@(selected == role ? "true" : null)"
+                   href="@AdminTableLinks.Change(request, ("role", role), ("page", null))">@label</a>
+            }
+        </nav></div>
+    </div>
+    <div class="admin-meta-top">Showing @Model.First–@Model.Last of @Model.Total accounts</div>
+    <div class="admin-table-wrapper"><table class="admin-table admin-table-users">
+        <colgroup>
+                    <col class="users-table-column-1" />
+                    <col class="col-user-details" />
+                    <col class="col-email" />
+                    <col class="users-table-column-2" />
+                    <col class="users-table-column-3" />
+                    <col class="col-status" />
+                    <col class="col-actions users" />
+                </colgroup>
+        <thead><tr><th>UID</th><th>User Details</th><th>Email Address</th><th>Phone Number</th><th>System Role</th><th>Account Status</th><th class="admin-table-align-right">Action</th></tr></thead>
+        <tbody>
+        @foreach (var user in Model.Rows)
+        {
+            <tr>
+                <td><span class="admin-cell-sku">#@user.Id.ToString("D3")</span></td>
+                <td><strong class="admin-cell-name">@user.FullName</strong></td>
+                <td><span class="admin-cell-mono-muted">@user.Email</span></td><td><span class="admin-activity-time">@user.PhoneNumber</span></td>
+                <td><span class="admin-badge admin-badge--role-@(user.Role.ToLowerInvariant())">@user.Role</span></td>
+                <td><span class="admin-badge @(user.IsActive ? "admin-badge--active" : "admin-badge--inactive")">@(user.IsActive ? "Active" : "Disabled")</span></td>
+                <td class="admin-table-align-right">
+                    @if (user.Id == signedInId)
+                    {
+                        <span class="admin-badge--current-user">Current User</span>
+                    }
+                    else
+                    {
+                        <button class="btn-pill-sm btn-pill--outline" type="button" data-open-dialog="edit-user-@user.Id">Edit Role</button>
+                        <dialog id="edit-user-@user.Id" class="admin-modal mvc-admin-dialog" aria-labelledby="edit-user-title-@user.Id">
+                            <div class="admin-modal-header"><h2 id="edit-user-title-@user.Id" class="admin-modal-title">Edit System Role</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+                            <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/users/@user.Id" data-method="PUT">
+                                <label class="admin-form-group"><span class="admin-form-label">First name</span><input class="admin-form-input" name="firstName" value="@user.FirstName" required /></label>
+                                <label class="admin-form-group"><span class="admin-form-label">Last name</span><input class="admin-form-input" name="lastName" value="@user.LastName" required /></label>
+                                <label class="admin-form-group"><span class="admin-form-label">Phone number</span><input class="admin-form-input" name="phoneNumber" type="tel" value="@user.PhoneNumber" /></label>
+                                <label class="admin-form-group"><span class="admin-form-label">System role</span><select class="admin-form-select" name="role">
+                                    @foreach (var role in tabs.Skip(1)) { <option selected="@(user.Role == role.Item1)">@role.Item1</option> }
+                                </select></label>
+                                <label><input name="isActive" type="checkbox" checked="@user.IsActive" /> Account active</label>
+                                <output role="status"></output><div class="admin-modal-footer"><button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button><button class="btn-pill btn-pill--primary">Save Changes</button></div>
+                            </form>
+                        </dialog>
+                    }
+                </td>
+            </tr>
+        }
+        @if (Model.Total == 0) { <tr><td colspan="7" class="admin-empty-state">No accounts match these filters.</td></tr> }
+        </tbody>
+    </table></div>
+    <partial name="~/Views/Admin/_AdminPagination.cshtml" model="AdminTableLinks.Pages(request, Model.Page, Model.Pages)" />
+</div>
+<dialog id="create-user" class="admin-modal mvc-admin-dialog" aria-labelledby="create-user-title">
+    <div class="admin-modal-header"><h2 id="create-user-title" class="admin-modal-title">Create Account</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
+    <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/users" data-method="POST">
+        <label class="admin-form-group"><span class="admin-form-label">First name</span><input class="admin-form-input" name="firstName" required /></label>
+        <label class="admin-form-group"><span class="admin-form-label">Last name</span><input class="admin-form-input" name="lastName" required /></label>
+        <label class="admin-form-group"><span class="admin-form-label">Email address</span><input class="admin-form-input" name="email" type="email" required /></label>
+        <label class="admin-form-group"><span class="admin-form-label">Phone number</span><input class="admin-form-input" name="phoneNumber" type="tel" /></label>
+        <label class="admin-form-group"><span class="admin-form-label">Password</span><input class="admin-form-input" name="password" type="password" autocomplete="new-password" required minlength="8" /></label>
+        <label class="admin-form-group"><span class="admin-form-label">System role</span><select class="admin-form-select" name="role"><option>Customer</option><option>Staff</option><option>Admin</option></select></label>
+        <output role="status"></output><div class="admin-modal-footer"><button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button><button class="btn-pill btn-pill--primary">Create Account</button></div>
+    </form>
+</dialog>

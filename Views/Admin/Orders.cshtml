@@ -1,0 +1,62 @@
+@model AdminTablePage<AdminOrderListItemDto>
+@{
+    var request = Context.Request;
+    var selected = request.Query["status"].ToString();
+    var tabs = new[] { ("", "All"), ("Processing", "Processing"), ("ReadyForPickup", "Ready for Pickup"),
+        ("Shipped", "Shipped"), ("Completed", "Completed"), ("PendingPayment", "Pending Payment") };
+}
+<div class="admin-card-container">
+    <div class="admin-page-header">
+        <h1 class="admin-page-title">Orders Management</h1>
+        <div class="admin-header-actions"><a class="btn-pill btn-pill--primary" href="/Admin/POS">Open POS Counter</a></div>
+    </div>
+    <div class="admin-filters-bar">
+        <div class="admin-filters-left"><nav class="admin-segmented-tabs" aria-label="Order status">
+            @foreach (var (status, label) in tabs)
+            {
+                <a class="admin-tab-btn @(selected == status ? "active" : "")" aria-current="@(selected == status ? "true" : null)"
+                   href="@AdminTableLinks.Change(request, ("status", status), ("page", null))">@label</a>
+            }
+        </nav></div>
+        <form method="get" class="admin-orders-date-filter mvc-admin-filter-form">
+            <input type="hidden" name="status" value="@selected" />
+            <input type="hidden" name="search" value="@request.Query["search"]" />
+            <input type="hidden" name="source" value="@request.Query["source"]" />
+            <input type="date" class="admin-date-input" name="date" value="@request.Query["date"]" aria-label="Filter orders by date" />
+            <button class="btn-pill btn-pill--primary">Apply Filter</button>
+        </form>
+    </div>
+    <div class="admin-meta-top">Showing @Model.First–@Model.Last of @Model.Total orders</div>
+    <div class="admin-table-wrapper"><table class="admin-table admin-table-orders">
+        <colgroup>
+                    <col class="col-order-num" />
+                    <col class="col-customer" />
+                    <col class="orders-table-column-1" />
+                    <col class="orders-table-column-2" />
+                    <col class="orders-table-column-3" />
+                    <col class="col-price" />
+                    <col class="col-status" />
+                    <col class="orders-table-column-4" />
+                    <col class="orders-table-column-5" />
+                    <col class="col-actions orders" />
+                </colgroup>
+        <thead><tr><th>Order #</th><th>Customer</th><th>Delivery</th><th>Source</th><th>Items</th><th>Total</th><th>Payment</th><th>Order Status</th><th>Date</th><th class="admin-table-align-right">Action</th></tr></thead>
+        <tbody>
+        @foreach (var order in Model.Rows)
+        {
+            var status = order.Status switch { "ReadyForPickup" => "ready", "PendingPayment" => "pending", _ => order.Status?.ToLowerInvariant() };
+            <tr>
+                <td><span class="admin-cell-sku">@order.OrderNumber</span></td>
+                <td><div class="admin-variant-cell"><strong class="admin-cell-name" title="@order.CustomerName">@order.CustomerName</strong><span class="admin-cell-mono-muted" title="@order.CustomerEmail">@order.CustomerEmail</span></div></td>
+                <td>@order.ShippingMethod</td><td>@(order.OrderSource == "INSTORE_POS" ? "In-store POS" : "Online")</td>
+                <td>@order.ItemCount</td><td class="admin-cell-price">&#8369;@order.TotalAmount.ToString("N2")</td>
+                <td><span class="admin-badge @(order.PaymentStatus == "Completed" ? "admin-badge--completed" : "admin-badge--pending")">@order.PaymentStatus</span></td>
+                <td><span class="admin-badge admin-badge--@status">@(tabs.FirstOrDefault(entry => entry.Item1 == order.Status).Item2 ?? order.Status)</span></td>
+                <td>@order.CreatedAt.ToString("MMM d, yyyy")</td><td class="admin-table-align-right"><a class="btn-pill-sm btn-pill--outline" href="/Admin/OrderDetail?id=@order.Id">View Order</a></td>
+            </tr>
+        }
+        @if (Model.Total == 0) { <tr><td colspan="10" class="admin-empty-state">No orders match these filters.</td></tr> }
+        </tbody>
+    </table></div>
+    <partial name="~/Views/Admin/_AdminPagination.cshtml" model="AdminTableLinks.Pages(request, Model.Page, Model.Pages)" />
+</div>

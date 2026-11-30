@@ -1,0 +1,191 @@
+@model bool
+@{ Layout = null; }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(Model ? "Create account" : "Sign in") &mdash; Helmet Cartel</title>
+    <link rel="icon" type="image/svg+xml" href="/Content/images/favicon.svg" />
+
+    <link rel="stylesheet" href="/Content/css/variables.css?v=4" />
+    <link rel="stylesheet" href="/Content/css/reset.css?v=4" />
+    <link rel="stylesheet" href="/Content/css/components.css" />
+    <link rel="stylesheet" href="/Content/css/storefront/auth.css?v=6" />
+</head>
+<body>
+    <div class="auth-viewport">
+        
+        <aside class="auth-showcase">
+            <div class="auth-showcase__bg"></div>
+            
+            <div class="auth-showcase__content">
+                
+                <div class="auth-showcase__top">
+                    <a href="/" class="auth-showcase__brand">
+                        <span class="auth-showcase__brand-text">HELMET CARTEL</span>
+                    </a>
+                </div>
+
+                <div class="auth-showcase__mid">
+
+                    <h1 class="auth-showcase__headline">
+                        RIDE PROTECTED.<br />
+                        RIDE UNAPOLOGETIC.
+                    </h1>
+
+                    <p class="auth-showcase__description">
+                        Access real-time stock allocation for premier full-face racing helmets, modular touring helmets, and urban riders. Join thousands of verified riders across the Philippines.
+                    </p>
+
+                </div>
+
+                 <footer class="auth-showcase__footer">
+                    <span>&copy; 2026 HELMET CARTEL</span>
+                    <span>ALL RIGHTS RESERVED</span>
+                </footer>
+            </div>
+        </aside>
+
+        <main class="auth-console">
+            
+            <div class="auth-form-canvas">
+                <a href="/" class="auth-back-link">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                    <span>Return to Storefront</span>
+                </a>
+                
+                <nav class="auth-mode-switch" aria-label="Account">
+                    <a class="auth-mode-btn @(!Model ? "auth-mode-btn--active" : "")" href="@Url.Action("Login", new { returnUrl = ViewBag.ReturnUrl })">Sign In</a>
+                    <a class="auth-mode-btn @(Model ? "auth-mode-btn--active" : "")" href="@Url.Action("Register", new { returnUrl = ViewBag.ReturnUrl })">Create Account</a>
+                </nav>
+                @if (!Model)
+                {
+                <form class="auth-form" method="post" asp-action="LoginForm">
+                    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+                    <div class="auth-header">
+                        <h2 class="auth-header__title">Welcome Back</h2>
+                        <p class="auth-header__subtitle">Sign in to access your order history and live dispatch status.</p>
+                    </div>
+
+                    <div class="auth-field-group">
+                        <label for="signin-email" class="auth-field-label">Email Address</label>
+                        <div class="auth-input-container">
+                            <input type="email" id="signin-email" name="Email" value="@(ViewData.ModelState["Email"]?.AttemptedValue)" class="auth-input" placeholder="juan@example.com" required autocomplete="username" />
+                        </div>
+                    </div>
+
+                    <div class="auth-field-group">
+                        <label for="signin-password" class="auth-field-label">Password</label>
+                        <div class="auth-input-container">
+                            <input type="password" id="signin-password" name="Password" class="auth-input" placeholder="Enter your password" required autocomplete="current-password" />
+                            <button type="button" class="auth-toggle-pwd" aria-label="Toggle password visibility">
+                                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="auth-meta-row">
+                        <label class="auth-checkbox-label">
+                            <input type="checkbox" id="signin-remember" name="RememberMe" value="true" class="auth-checkbox" />
+                            <span>Remember this device</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn" id="btn-signin-submit">
+                        <span class="auth-submit-text">Sign In to Cartel</span>
+                        <span class="auth-spinner"></span>
+                        <svg class="btn-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="7" y1="17" x2="17" y2="7"></line>
+                            <polyline points="7 7 17 7 17 17"></polyline>
+                        </svg>
+                    </button>
+
+                </form>
+
+                }
+                else
+                {
+                <form class="auth-form" method="post" asp-action="RegisterForm">
+                    <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+                    <div class="auth-header">
+                        <h2 class="auth-header__title">Join the Cartel</h2>
+                        <p class="auth-header__subtitle">Create your rider account for rapid checkout and real-time order tracking.</p>
+                    </div>
+
+                    <div class="auth-name-grid">
+                        <div class="auth-field-group">
+                            <label for="signup-firstname" class="auth-field-label">First Name</label>
+                            <div class="auth-input-container"><input type="text" id="signup-firstname" name="FirstName" value="@(ViewData.ModelState["FirstName"]?.AttemptedValue)" class="auth-input" placeholder="Juan" required autocomplete="given-name" /></div>
+                        </div>
+                        <div class="auth-field-group">
+                            <label for="signup-lastname" class="auth-field-label">Last Name</label>
+                            <div class="auth-input-container"><input type="text" id="signup-lastname" name="LastName" value="@(ViewData.ModelState["LastName"]?.AttemptedValue)" class="auth-input" placeholder="Dela Cruz" required autocomplete="family-name" /></div>
+                        </div>
+                    </div>
+
+                    <div class="auth-field-group">
+                        <label for="signup-email" class="auth-field-label">Email Address</label>
+                        <div class="auth-input-container">
+                            <input type="email" id="signup-email" name="Email" value="@(ViewData.ModelState["Email"]?.AttemptedValue)" class="auth-input" placeholder="juan@example.com" required autocomplete="email" />
+                        </div>
+                    </div>
+
+                    <div class="auth-field-group">
+                        <label for="signup-phone" class="auth-field-label">Mobile Phone Number *</label>
+                        <div class="auth-input-container">
+                            <input type="tel" id="signup-phone" name="PhoneNumber" value="@(ViewData.ModelState["PhoneNumber"]?.AttemptedValue)" class="auth-input" placeholder="09171234567" required autocomplete="tel" />
+                        </div>
+                    </div>
+
+                    <div class="auth-field-group">
+                        <label for="signup-password" class="auth-field-label">Password</label>
+                        <div class="auth-input-container">
+                            <input type="password" id="signup-password" name="Password" class="auth-input" placeholder="At least 6 characters" required autocomplete="new-password" />
+                            <button type="button" class="auth-toggle-pwd" aria-label="Toggle password visibility">
+                                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                    <circle cx="12" cy="12" r="3"></circle>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="auth-field-group">
+                        <label for="signup-password-confirm" class="auth-field-label">Confirm Password</label>
+                        <div class="auth-input-container">
+                            <input type="password" id="signup-password-confirm" name="confirmPassword" class="auth-input" placeholder="Repeat your password" required autocomplete="new-password" />
+                        </div>
+                    </div>
+
+                    <div class="auth-meta-row">
+                        <label class="auth-checkbox-label">
+                            <input type="checkbox" id="signup-agree" name="agree" value="true" class="auth-checkbox" required />
+                            <span>I agree to Helmet Cartel Terms &amp; Policies</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn" id="btn-signup-submit">
+                        <span class="auth-submit-text">Create Account</span>
+                        <span class="auth-spinner"></span>
+                        <svg class="btn-arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="7" y1="17" x2="17" y2="7"></line>
+                            <polyline points="7 7 17 7 17 17"></polyline>
+                        </svg>
+                    </button>
+                </form>
+                }
+            </div>
+        </main>
+    </div>
+
+    <script type="module" src="/js/account-form.js"></script>
+    <partial name="_Toast" />
+</body>
+</html>
