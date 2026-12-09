@@ -64,7 +64,8 @@ public sealed class AdminCatalogEditorController(ProcedureDb db, AdminDataReposi
                 Param("@MainImageUrl", mainImage), Param("@IsActive", edit.Publish && edit.IsActive),
                 Param("@PublicationStatus", edit.Publish ? "Published" : "Draft"));
             if (!edit.DiscountActive)
-                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.Products SET DiscountIsActive = 0 WHERE Id = {id}");
+                await db.CatalogProducts.Where(product => product.Id == id)
+                    .ExecuteUpdateAsync(update => update.SetProperty(product => product.DiscountIsActive, false));
             await db.RowsAsync("dbo.sp_AdminSaveProductSpecifications", Param("@ProductId", id),
                 Param("@SpecsJson", edit.Specifications.GetRawText()));
 
@@ -85,11 +86,13 @@ public sealed class AdminCatalogEditorController(ProcedureDb db, AdminDataReposi
             {
                 if (!colors.TryGetValue(variant.Color, out var colorId))
                     throw new ArgumentException("Choose a saved color for each variant.");
-                var occupied = (await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.ProductVariants WHERE SKU = {variant.Sku}").ToListAsync()).SingleOrDefault();
+                var occupied = await db.CatalogVariants.Where(row => row.Sku == variant.Sku)
+                    .Select(row => row.Id).SingleOrDefaultAsync();
                 if (occupied != 0 && occupied != variant.Id)
                     throw new ArgumentException($"SKU {variant.Sku} already belongs to another variant.");
                 var size = variant.Size;
-                var combination = (await db.Database.SqlQuery<int>($"SELECT Id AS [Value] FROM dbo.ProductVariants WHERE ProductColorId = {colorId} AND Size = {size}").ToListAsync()).SingleOrDefault();
+                var combination = await db.CatalogVariants.Where(row => row.ProductColorId == colorId && row.Size == size)
+                    .Select(row => row.Id).SingleOrDefaultAsync();
                 if (combination != 0 && combination != variant.Id)
                     throw new ArgumentException("This color and size already exist. Edit the existing variant.");
                 var variantId = await SaveId("dbo.sp_AdminSaveVariant", Param("@Id", variant.Id), Param("@ProductColorId", colorId),
