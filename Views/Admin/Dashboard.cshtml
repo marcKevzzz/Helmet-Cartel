@@ -100,7 +100,7 @@
         <div class="admin-chart-header"><div><h2 class="admin-chart-title">Recent Activity Feed</h2>
             <span class="admin-chart-subtitle">Orders, payments, and inventory movements</span></div></div>
         <ul class="admin-activity-list">
-            @foreach (var row in Model.Activity)
+            @foreach (var row in Model.Activity ?? [])
             {
                 var type = Convert.ToString(row.GetValueOrDefault("activityType")) ?? "";
                 var reference = Convert.ToString(row.GetValueOrDefault("reference")) ?? "";
@@ -130,10 +130,12 @@
                     </div>
                 </li>
             }
-            @if (Model.Activity.Count == 0)
+            @if (Model.Activity is null)
+            { <li class="admin-empty-state">Recent activity is temporarily unavailable. Refresh the dashboard to try again.</li> }
+            else if (Model.Activity.Count == 0)
             { <li class="admin-empty-state">No recent operations logged.</li> }
         </ul>
-        @if (Model.Activity.Count == 8)
+        @if (Model.Activity?.Count == 8)
         { <div class="admin-activity-footer"><button type="button" id="btnLoadMoreActivities" class="admin-btn admin-btn--outline admin-activity-load-more">Load More Activities</button></div> }
     </section>
 </div>

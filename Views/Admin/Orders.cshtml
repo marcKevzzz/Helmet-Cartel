@@ -45,6 +45,18 @@
         @foreach (var order in Model.Rows)
         {
             var status = order.Status switch { "ReadyForPickup" => "ready", "PendingPayment" => "pending", _ => order.Status?.ToLowerInvariant() };
+            var (action, nextStatus) = order.Status switch
+            {
+                "Processing" when order.ShippingMethod == "Delivery" => ("Dispatch", "dispatch"),
+                "Processing" => ("Mark Ready", "ReadyForPickup"),
+                "ReadyForPickup" => ("Collected", "Completed"),
+                "Shipped" when order.PaymentMethod == "CashOnDelivery" => ("Mark Fulfilled", "Completed"),
+                "Shipped" => ("Mark Delivered", "Delivered"),
+                "Delivered" => ("Finalize", "Completed"),
+                _ => (null, null)
+            };
+            var detailUrl = "/Admin/OrderDetail?id=" + order.Id + "&returnUrl=" +
+                Uri.EscapeDataString("/Admin/Orders" + request.QueryString);
             <tr>
                 <td><span class="admin-cell-sku">@order.OrderNumber</span></td>
                 <td><div class="admin-variant-cell"><strong class="admin-cell-name" title="@order.CustomerName">@order.CustomerName</strong><span class="admin-cell-mono-muted" title="@order.CustomerEmail">@order.CustomerEmail</span></div></td>
@@ -52,7 +64,18 @@
                 <td>@order.ItemCount</td><td class="admin-cell-price">&#8369;@order.TotalAmount.ToString("N2")</td>
                 <td><span class="admin-badge @(order.PaymentStatus == "Completed" ? "admin-badge--completed" : "admin-badge--pending")">@order.PaymentStatus</span></td>
                 <td><span class="admin-badge admin-badge--@status">@(tabs.FirstOrDefault(entry => entry.Item1 == order.Status).Item2 ?? order.Status)</span></td>
-                <td>@order.CreatedAt.ToString("MMM d, yyyy")</td><td class="admin-table-align-right"><a class="btn-pill-sm btn-pill--outline" href="/Admin/OrderDetail?id=@order.Id">View Order</a></td>
+                <td>@order.CreatedAt.ToString("MMM d, yyyy")</td>
+                <td class="admin-table-align-right"><div class="admin-actions-cell admin-actions-cell--right">
+                    <a class="btn-pill-sm btn-pill--outline" href="@detailUrl" aria-label="View order @order.OrderNumber">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                        View
+                    </a>
+                    @if (action is not null)
+                    {
+                        <a class="btn-pill-sm btn-pill--primary" href="@(detailUrl + "&action=" + nextStatus)"
+                           aria-label="@action for order @order.OrderNumber">@action</a>
+                    }
+                </div></td>
             </tr>
         }
         @if (Model.Total == 0) { <tr><td colspan="10" class="admin-empty-state">No orders match these filters.</td></tr> }

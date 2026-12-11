@@ -17,13 +17,16 @@ namespace HelmetCartelOrderingAndManagementSys.Repositories
             _factory = factory;
         }
 
-        public async Task<List<Dictionary<string, object>>> QueryAsync(string procedure, params SqlParameter[] parameters)
+        public Task<List<Dictionary<string, object>>> QueryAsync(string procedure, params SqlParameter[] parameters) =>
+            QueryAsync(procedure, CommandType.StoredProcedure, parameters);
+
+        private async Task<List<Dictionary<string, object>>> QueryAsync(string sql, CommandType commandType, SqlParameter[] parameters)
         {
             var rows = new List<Dictionary<string, object>>();
             using (var connection = (SqlConnection)_factory.CreateConnection())
-            using (var command = new SqlCommand(procedure, connection))
+            using (var command = new SqlCommand(sql, connection))
             {
-                command.CommandType = CommandType.StoredProcedure;
+                command.CommandType = commandType;
                 command.Parameters.AddRange(parameters);
                 await connection.OpenAsync().ConfigureAwait(false);
                 using (var reader = await command.ExecuteReaderAsync().ConfigureAwait(false))
@@ -661,7 +664,9 @@ namespace HelmetCartelOrderingAndManagementSys.Repositories
 
         public async Task<List<Dictionary<string, object>>> GetRecentActivityAsync(int limit = 8, int offset = 0)
         {
-            return await QueryAsync("dbo.sp_AdminRecentActivity", Param("@Limit", limit), Param("@Offset", offset)).ConfigureAwait(false);
+            // A cached plan for this feed can time out on the shared legacy database.
+            return await QueryAsync("EXEC dbo.sp_AdminRecentActivity @Limit, @Offset WITH RECOMPILE;",
+                CommandType.Text, [Param("@Limit", limit), Param("@Offset", offset)]).ConfigureAwait(false);
         }
 
         public async Task<Dictionary<string, object>> GetDashboardStatsAsync()

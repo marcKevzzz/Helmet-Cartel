@@ -41,8 +41,15 @@ namespace HelmetCartelOrderingAndManagementSys.Controllers.Api
                 AppConstants.Roles.Admin, StringComparison.Ordinal)));
 
         [HttpGet, Route("dashboard/activity")]
-        public Task<IActionResult> RecentActivity(int limit = 8, int offset = 0) =>
-            Rows("dbo.sp_AdminRecentActivity", P("@Limit", limit), P("@Offset", offset));
+        public async Task<IActionResult> RecentActivity(int limit = 8, int offset = 0)
+        {
+            try { return Ok(ApiResponse<object>.Ok(await data.GetRecentActivityAsync(limit, offset))); }
+            catch (SqlException e) when (e.Number == -2)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Recent activity is temporarily unavailable.");
+            }
+            catch (SqlException e) { return BadRequest(e.Message); }
+        }
 
         [HttpGet, Route("global-search")]
         public async Task<IActionResult> GlobalSearch(string q = null)

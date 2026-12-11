@@ -1,0 +1,150 @@
+@model HelmetCartel.Controllers.ReportData
+@using System.Globalization
+@using Microsoft.AspNetCore.WebUtilities
+@{
+    Layout = null;
+    string dimension = ViewBag.View;
+    string metric = ViewBag.Metric;
+    var grouping = dimension switch { "brand" => "Brand", "category" => "Category", _ => "Helmet model" };
+    var measure = metric switch { "revenue" => "Sales revenue", "orders" => "Orders", _ => "Units sold" };
+    var backUrl = QueryHelpers.AddQueryString("/Admin/Reports", new Dictionary<string, string?>
+    {
+        ["start"] = Model.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        ["end"] = Model.End.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        ["view"] = dimension,
+        ["metric"] = metric
+    });
+    var manila = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8));
+    var revenue = Model.Daily.Sum(day => day.Revenue);
+    var payments = Model.Daily.Sum(day => day.PaymentCount);
+    var previous = ViewBag.Previous is ValueTuple<DateTime, DateTime, decimal, int> comparison
+        ? comparison : ((DateTime, DateTime, decimal, int)?)null;
+    var ranked = Model.SalesGroups(dimension)
+        .Select(row => (Row: row, Value: metric switch { "revenue" => row.Revenue, "orders" => row.OrderCount, _ => row.UnitsSold }))
+        .Where(entry => entry.Value > 0)
+        .OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Row.Name)
+        .Take(5).ToArray();
+    var inventory = Model.Inventory.OrderByDescending(row => row.LowStockCount).ThenBy(row => row.Brand).ToArray();
+    var peak = Model.Daily.Where(day => day.PaymentCount > 0).MaxBy(day => day.Revenue);
+    string DateLabel(DateTime date) => date.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+    string Money(decimal value) => "₱" + value.ToString("N2", CultureInfo.InvariantCulture);
+    string Count(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+    string RankValue(decimal value) => metric == "revenue" ? Money(value) : value.ToString("N0", CultureInfo.InvariantCulture);
+    string Change(decimal current, decimal prior) => prior == 0 ? "No prior activity"
+        : ((current - prior) / prior).ToString("+0.0%;-0.0%;0.0%", CultureInfo.InvariantCulture);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Helmet Cartel Sales and Inventory Report</title>
+    <link rel="stylesheet" href="~/Content/css/admin/report-print.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="print-toolbar" aria-label="Report actions">
+        <a href="@backUrl" class="print-action print-action--back">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            Back to Reports
+        </a>
+        <button type="button" class="print-action print-action--primary" id="print-report">Print / Save PDF</button>
+    </nav>
+    <main class="print-report">
+        <header class="report-header">
+            <div class="report-brand"><img src="~/Content/images/favicon.svg" width="32" height="32" alt="" /> Helmet Cartel</div>
+            <h1>Sales &amp; Inventory Report</h1>
+            <dl class="report-filters">
+                <div><dt>Sales period</dt><dd>@DateLabel(Model.Start) – @DateLabel(Model.End)</dd></div>
+                <div><dt>Generated for print</dt><dd><time datetime="@manila.ToString("O")">@manila.ToString("MMM d, yyyy · h:mm tt", CultureInfo.InvariantCulture) Manila time</time></dd></div>
+                <div><dt>Performance view</dt><dd>@grouping · @measure</dd></div>
+                <div><dt>Inventory scope</dt><dd>Current stock across all brands</dd></div>
+            </dl>
+        </header>
+
+        <section aria-labelledby="sales-summary">
+            <h2 id="sales-summary">Sales summary</h2>
+            <dl class="report-kpis">
+                <div><dt>Gross revenue</dt><dd>@Money(revenue)</dd>@if (previous is { } priorRevenue) { <dd class="report-change">@Change(revenue, priorRevenue.Item3)</dd> }</div>
+                <div><dt>Completed payments</dt><dd>@Count(payments)</dd>@if (previous is { } priorPayments) { <dd class="report-change">@Change(payments, priorPayments.Item4)</dd> }</div>
+                <div><dt>Average per payment</dt><dd>@(payments == 0 ? "—" : Money(revenue / payments))</dd></div>
+            </dl>
+            @if (previous is { } prior)
+            {
+                <p class="report-note">Changes compare with the preceding equal-length period, @DateLabel(prior.Item1) – @DateLabel(prior.Item2).</p>
+            }
+            @if (peak is not null)
+            {
+                <p class="report-finding"><strong>Highest-revenue day</strong> @DateLabel(peak.SalesDate) · @Money(peak.Revenue) from @Count(peak.PaymentCount) completed payments.</p>
+            }
+        </section>
+
+        <section aria-labelledby="top-sellers">
+            <h2 id="top-sellers">Top 5 by @measure.ToLowerInvariant()</h2>
+            @if (ranked.Length == 0)
+            {
+                <p>No completed sales are recorded in the selected period.</p>
+            }
+            else
+            {
+                <table>
+                    <thead><tr><th scope="col">@grouping</th><th scope="col" class="numeric">@measure</th></tr></thead>
+                    <tbody>
+                    @foreach (var entry in ranked)
+                    {
+                        <tr>
+                            <th scope="row">@entry.Row.Name <meter min="0" max="@ranked[0].Value.ToString(CultureInfo.InvariantCulture)" value="@entry.Value.ToString(CultureInfo.InvariantCulture)" aria-hidden="true"></meter></th>
+                            <td class="numeric">@RankValue(entry.Value)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </section>
+
+        <section aria-labelledby="inventory-snapshot">
+            <h2 id="inventory-snapshot">Inventory snapshot</h2>
+            <p class="report-note">Stock at the time this report was generated. Brands with the most low-stock SKUs appear first.</p>
+            @if (inventory.Length == 0)
+            {
+                <p>No inventory is available to report.</p>
+            }
+            else
+            {
+                <table>
+                    <thead><tr><th scope="col">Brand</th><th scope="col" class="numeric">SKUs</th><th scope="col" class="numeric">On hand</th><th scope="col" class="numeric">Available</th><th scope="col" class="numeric">Low stock</th></tr></thead>
+                    <tbody>
+                    @foreach (var brand in inventory)
+                    {
+                        <tr><th scope="row">@brand.Brand</th><td class="numeric">@Count(brand.VariantCount)</td><td class="numeric">@Count(brand.OnHandStock)</td><td class="numeric">@Count(brand.AvailableStock)</td><td class="numeric">@Count(brand.LowStockCount)</td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr><th scope="row">Total</th><td class="numeric">@Count(inventory.Sum(brand => brand.VariantCount))</td><td class="numeric">@Count(inventory.Sum(brand => brand.OnHandStock))</td><td class="numeric">@Count(inventory.Sum(brand => brand.AvailableStock))</td><td class="numeric">@Count(inventory.Sum(brand => brand.LowStockCount))</td></tr></tfoot>
+                </table>
+            }
+        </section>
+
+        <section class="report-appendix" aria-labelledby="daily-detail">
+            <h2 id="daily-detail">Daily sales detail</h2>
+            <p class="report-note">Days with completed payments for @DateLabel(Model.Start) – @DateLabel(Model.End).</p>
+            @if (Model.Daily.Count == 0)
+            {
+                <p>No daily sales in the selected dates.</p>
+            }
+            else
+            {
+                <table>
+                    <thead><tr><th scope="col">Sales date</th><th scope="col" class="numeric">Completed payments</th><th scope="col" class="numeric">Gross revenue</th></tr></thead>
+                    <tbody>
+                    @foreach (var day in Model.Daily)
+                    {
+                        <tr><th scope="row">@DateLabel(day.SalesDate)</th><td class="numeric">@Count(day.PaymentCount)</td><td class="numeric">@Money(day.Revenue)</td></tr>
+                    }
+                    </tbody>
+                    <tfoot><tr><th scope="row">Period total</th><td class="numeric">@Count(payments)</td><td class="numeric">@Money(revenue)</td></tr></tfoot>
+                </table>
+            }
+        </section>
+    </main>
+    <script>document.getElementById('print-report').addEventListener('click', () => window.print());</script>
+</body>
+</html>

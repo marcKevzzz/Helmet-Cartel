@@ -1,0 +1,88 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #17181a;
+    background: #f1f1ef;
+    --muted: #50545a;
+    --rule: #c9cbce;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.print-toolbar, .print-report { width: min(100% - 24px, 210mm); margin-inline: auto; }
+.print-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-block: 16px; }
+.print-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 6px;
+    padding: 8px 15px;
+    border: 1px solid #17181a;
+    border-radius: 999px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+}
+.print-action:hover { background: #dedfdf; }
+.print-action--primary { color: #fff; background: #17181a; }
+.print-action--primary:hover { background: #35383d; }
+.print-action:focus-visible { outline: 2px solid #365d71; outline-offset: 3px; }
+
+.print-report {
+    margin-bottom: 30px;
+    padding: clamp(16px, 5vw, 13mm);
+    background: #fff;
+    box-shadow: 0 8px 24px #17181a16;
+    line-height: 1.4;
+}
+.report-brand { display: flex; align-items: center; gap: 9px; font-weight: 750; }
+h1 { margin: 13px 0 14px; font-size: clamp(25px, 5.6vw, 36px); letter-spacing: -.035em; line-height: 1.1; }
+h2 { margin: 0 0 7px; font-size: 1.22em; }
+section { margin-top: 22px; }
+dl, dd, p { margin: 0; }
+dt, .report-note, .report-change { color: var(--muted); }
+.report-filters, .report-kpis { display: grid; gap: 10px 16px; border-block: 1px solid var(--rule); padding-block: 9px; }
+.report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.report-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.report-filters dd, .report-kpis dd { font-weight: 700; }
+.report-kpis dd:not(.report-change) { font-size: 1.22em; overflow-wrap: anywhere; }
+.report-note, .report-change { font-size: .87em; }
+.report-note, .report-finding { margin-top: 5px; }
+.report-finding strong { margin-right: 4px; }
+.report-note + table { margin-top: 7px; }
+table { width: 100%; border-collapse: collapse; font-size: .92em; }
+th, td { padding: 5px 6px; text-align: left; border-bottom: 1px solid var(--rule); }
+thead th, tfoot th, tfoot td { border-bottom-color: #17181a; }
+tbody th { font-weight: 550; overflow-wrap: anywhere; }
+.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+meter { display: block; width: min(44mm, 100%); height: 6px; margin-top: 3px; }
+meter::-webkit-meter-bar { background: #fff; border: 1px solid var(--rule); }
+meter::-webkit-meter-optimum-value { background: #3e4852; }
+
+@media screen and (max-width: 500px) {
+    .report-kpis { grid-template-columns: 1fr; }
+    th, td { padding-inline: 3px; }
+}
+
+@page {
+    size: A4 portrait;
+    margin: 13mm 14mm 16mm;
+    @bottom-left { content: "Helmet Cartel  /  Sales & Inventory"; font: 8pt system-ui; color: #50545a; }
+    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt system-ui; color: #50545a; }
+}
+
+@media print {
+    :root { background: #fff; }
+    .print-toolbar { display: none; }
+    .print-report { width: auto; margin: 0; padding: 0; box-shadow: none; font-size: 10pt; }
+    h1 { font-size: 25pt; }
+    h2, caption, .report-note { break-after: avoid; }
+    .report-header, .report-kpis, tr { break-inside: avoid; }
+    thead { display: table-header-group; }
+    tfoot { display: table-row-group; }
+    .report-appendix:has(table) { break-before: page; }
+    meter { print-color-adjust: exact; }
+}

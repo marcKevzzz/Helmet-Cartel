@@ -11,15 +11,28 @@ namespace HelmetCartel.Controllers;
 
 public record DashboardData(Dictionary<string, object> Metrics, IReadOnlyList<AdminHourlySaleDto> Hourly,
     IReadOnlyList<AdminDailySaleDto> Daily, IReadOnlyList<AdminBrandReportDto> Inventory,
-    IReadOnlyList<Dictionary<string, object>> Activity, DateTime Today);
+    IReadOnlyList<Dictionary<string, object>>? Activity, DateTime Today);
+
+public record InventoryHistoryData(AdminTablePage<AdminStockAuditLogDto> Table, IReadOnlyList<string> Brands,
+    string Activity, string? Brand, int? VariantId);
 
 public record ReportData(DateTime Start, DateTime End, IReadOnlyList<AdminDailySaleDto> Daily,
     IReadOnlyList<AdminBrandReportDto> Inventory, IReadOnlyList<AdminSalesPerformanceItemDto> Items,
-    AdminSalesBreakdownDto Breakdown);
+    AdminSalesBreakdownDto Breakdown)
+{
+    public IEnumerable<(string Name, int UnitsSold, int OrderCount, decimal Revenue)> SalesGroups(string dimension) =>
+        dimension switch
+        {
+            "brand" => Breakdown.Brands.Select(row => (row.DimensionName, row.UnitsSold, row.OrderCount, row.Revenue)),
+            "category" => Breakdown.Categories.Select(row => (row.DimensionName, row.UnitsSold, row.OrderCount, row.Revenue)),
+            _ => Items.Select(row => (row.ProductName, row.UnitsSold, row.OrderCount, row.Revenue))
+        };
+}
 
 [Authorize(Roles = "Admin,Staff")]
 [Route("Admin")]
-public class AdminWorkspaceController(AdminDataRepository admin, OrderRepository orders, HelmetCartel.Data.ProcedureDb procedures) : Controller
+public class AdminWorkspaceController(AdminDataRepository admin, OrderRepository orders, HelmetCartel.Data.ProcedureDb procedures,
+    ILogger<AdminWorkspaceController> logger) : Controller
 {
     private ViewResult Screen(string name, object? model = null)
     {
@@ -35,8 +48,17 @@ public class AdminWorkspaceController(AdminDataRepository admin, OrderRepository
         var metrics = await procedures.RowsAsync("dbo.sp_AdminDashboard", new SqlParameter("@IncludeRevenue", includeRevenue));
         var hourly = includeRevenue ? await admin.GetHourlySalesAsync(today) : [];
         var daily = includeRevenue ? await admin.GetDailySalesAsync(today.AddDays(-29), today.AddDays(1)) : [];
+        IReadOnlyList<Dictionary<string, object>>? activity = null;
+        try
+        {
+            activity = await admin.GetRecentActivityAsync(8);
+        }
+        catch (SqlException ex) when (ex.Number == -2)
+        {
+            logger.LogWarning(ex, "The admin dashboard activity feed timed out.");
+        }
         return Screen("Dashboard", new DashboardData(metrics.FirstOrDefault() ?? new(StringComparer.OrdinalIgnoreCase),
-            hourly, daily, await admin.GetInventoryReportAsync(), await admin.GetRecentActivityAsync(8), today));
+            hourly, daily, await admin.GetInventoryReportAsync(), activity, today));
     }
 
     [HttpGet("POS")] public IActionResult Pos() => Screen("POS");
@@ -59,10 +81,29 @@ public class AdminWorkspaceController(AdminDataRepository admin, OrderRepository
     }
 
     [HttpGet("Inventory")]
-    public async Task<IActionResult> Inventory(string? search, string? brand, string? category, string? stockStatus, int? variantId, int? productId, string? view, int page = 1)
+    public async Task<IActionResult> Inventory(string? search, string? brand, string? category, string? stockStatus, int? variantId, int? productId, string? view, int page = 1, string? activity = null)
     {
         if (view == "audit")
-            return Screen("InventoryHistory", new AdminTablePage<AdminStockAuditLogDto>(await admin.GetStockAuditLogsAsync(variantId, search), page));
+        {
+            var logs = (await admin.GetStockAuditLogsAsync(variantId))
+                .Where(row => row.ChangeType is not ("ONLINE_SALE" or "INSTORE_SALE" or "Sale"))
+                .ToList();
+            var brands = logs.Select(row => row.BrandName).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase).ToArray();
+            var filtered = logs.Where(row => string.IsNullOrWhiteSpace(brand) ||
+                string.Equals(row.BrandName, brand, StringComparison.OrdinalIgnoreCase));
+            activity = activity is "restock" or "adjustment" ? activity : "all";
+            filtered = activity switch
+            {
+                "restock" => filtered.Where(row => row.ChangeType.Contains("Restock", StringComparison.OrdinalIgnoreCase)
+                    || row.ChangeType.Contains("In", StringComparison.OrdinalIgnoreCase) || row.QuantityChanged > 0),
+                "adjustment" => filtered.Where(row => row.ChangeType.Contains("Adjust", StringComparison.OrdinalIgnoreCase)
+                    || row.ChangeType.Contains("Count", StringComparison.OrdinalIgnoreCase)),
+                _ => filtered
+            };
+            return Screen("InventoryHistory", new InventoryHistoryData(
+                new AdminTablePage<AdminStockAuditLogDto>(filtered.ToArray(), page), brands, activity, brand, variantId));
+        }
         await LoadCatalogFilters();
         var variants = await admin.GetInventoryVariantsAsync(search, brand, category, stockStatus ?? "active", productId, variantId: variantId);
         ViewBag.AvailableUnits = variants.Sum(variant => (long)variant.AvailableStock);
@@ -145,6 +186,18 @@ public class AdminWorkspaceController(AdminDataRepository admin, OrderRepository
         }
         ViewBag.View = view is "brand" or "category" ? view : "item";
         ViewBag.Metric = metric is "revenue" or "orders" ? metric : "units";
+        if (export == "print")
+        {
+            var previousLength = (exclusiveEnd - first).Days;
+            if ((first - DateTime.MinValue).Days >= previousLength)
+            {
+                var previousStart = first.AddDays(-previousLength);
+                var previous = await admin.GetDailySalesAsync(previousStart, first);
+                ViewBag.Previous = (previousStart, first.AddDays(-1),
+                    previous.Sum(day => day.Revenue), previous.Sum(day => day.PaymentCount));
+            }
+            return Screen("PrintReport", report);
+        }
         return Screen("Reports", report);
     }
 }

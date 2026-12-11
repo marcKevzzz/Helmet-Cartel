@@ -1,15 +1,28 @@
 @model IReadOnlyList<PageLinkItem>
 @if (Model.Count > 1)
 {
+    var current = Model.Single(link => link.IsCurrent).Number;
+    var previous = current > 1 ? AdminTableLinks.Change(Context.Request, ("page", (current - 1).ToString())) : null;
+    var next = current < Model[^1].Number ? AdminTableLinks.Change(Context.Request, ("page", (current + 1).ToString())) : null;
+    <div class="admin-pagination-container">
     <nav class="admin-pagination" aria-label="Page navigation">
+        <a class="admin-pagination-btn @(previous is null ? "disabled" : null)" href="@previous" aria-disabled="@(previous is null ? "true" : null)" rel="prev">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            Previous
+        </a>
         <div class="admin-pagination-pages">
             @foreach (var link in Model)
             {
                 if (link.IsEllipsis)
                 { <span class="admin-pagination-ellipsis" aria-hidden="true">…</span> }
                 else
-                { <a href="@link.Url" class="admin-pagination-page @link.CssClass" aria-current="@(link.IsCurrent ? "page" : null)">@link.Number</a> }
+                { <a href="@link.Url" class="admin-pagination-page @link.CssClass" aria-label="Page @link.Number" aria-current="@(link.IsCurrent ? "page" : null)">@link.Number</a> }
             }
         </div>
+        <a class="admin-pagination-btn @(next is null ? "disabled" : null)" href="@next" aria-disabled="@(next is null ? "true" : null)" rel="next">
+            Next
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+        </a>
     </nav>
+    </div>
 }

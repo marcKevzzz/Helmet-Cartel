@@ -1,5 +1,6 @@
 @model HelmetCartel.Storefront.StoreCatalog
 @using HelmetCartel.Storefront
+@using HelmetCartelOrderingAndManagementSys.Infrastructure
 @{ ViewData["Title"] = "Shop Helmets & Riding Gear"; }
 @{
  var CatalogHeading = Model.Heading;
@@ -238,13 +239,38 @@
                 </div>
 
                 
-                @if (Model.Products.TotalPages > 1) {
- <nav class="catalog-pagination" aria-label="Catalog pages">
- @if (Model.Products.Page > 1) { <a class="pagination-btn" href="@PageUrl(Model.Products.Page-1)">Previous</a> }
- <span>Page @Model.Products.Page of @Model.Products.TotalPages</span>
- @if (Model.Products.Page < Model.Products.TotalPages) { <a class="pagination-btn" href="@PageUrl(Model.Products.Page+1)">Next</a> }
- </nav>
- }
+                @if (Model.Products.TotalPages > 1)
+                {
+                    <nav class="catalog-pagination" aria-label="Catalog pages">
+                        @if (Model.Products.Page > 1)
+                        {
+                            <a class="pagination-btn pagination-btn--prev" href="@PageUrl(Model.Products.Page - 1)" rel="prev">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+                                Previous
+                            </a>
+                        }
+                        <div class="pagination-pages">
+                            @foreach (var link in PaginationHelper.BuildPageLinks(Model.Products.Page, Model.Products.TotalPages, PageUrl))
+                            {
+                                if (link.IsEllipsis)
+                                {
+                                    <span class="pagination-ellipsis" aria-hidden="true">&hellip;</span>
+                                }
+                                else
+                                {
+                                    <a class="pagination-page @link.CssClass" href="@link.Url" aria-label="Page @link.Number" aria-current="@(link.IsCurrent ? "page" : null)">@link.Number</a>
+                                }
+                            }
+                        </div>
+                        @if (Model.Products.Page < Model.Products.TotalPages)
+                        {
+                            <a class="pagination-btn pagination-btn--next" href="@PageUrl(Model.Products.Page + 1)" rel="next">
+                                Next
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7" /></svg>
+                            </a>
+                        }
+                    </nav>
+                }
             </section>
         </div>
     </div>

@@ -6,11 +6,29 @@
 @{
     var orderStatus = Model.Status switch { "PendingPayment" => "Pending Payment", "ReadyForPickup" => "Ready for Pickup", _ => Model.Status };
     var orderBadge = Model.Status switch { "PendingPayment" => "pending", "ReadyForPickup" => "ready", _ => Model.Status.ToLowerInvariant() };
+    var returnUrl = Context.Request.Query["returnUrl"].ToString();
+    var backUrl = returnUrl.StartsWith("/Admin/Orders?", StringComparison.Ordinal) && Url.IsLocalUrl(returnUrl)
+        ? returnUrl : "/Admin/Orders";
+    var requestedAction = Context.Request.Query["action"].ToString();
+    var nextAction = Model.Status switch
+    {
+        "Processing" when Model.ShippingMethod == "Delivery" => "dispatch",
+        "Processing" => "ReadyForPickup",
+        "ReadyForPickup" => "Completed",
+        "Shipped" when Model.PaymentMethod == "CashOnDelivery" => "Completed",
+        "Shipped" => "Delivered",
+        "Delivered" => "Completed",
+        _ => null
+    };
+    var openAction = nextAction == requestedAction ? nextAction : null;
 }
 <div class="admin-card-container od-page-container">
     <header class="od-header">
         <div class="od-header-left">
-            <a href="/Admin/Orders" class="btn-pill btn-pill--outline">Back to Orders</a>
+            <a href="@backUrl" class="btn-pill btn-pill--outline od-back-link">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                Back to Orders
+            </a>
             <div class="od-header-title-row"><h1 class="od-order-num">@Model.OrderNumber</h1>
                 <div class="od-status-badges"><span class="admin-badge admin-badge--@orderBadge">@orderStatus</span>
                     <span class="admin-badge @(Model.PaymentStatus == "Completed" ? "admin-badge--completed" : "admin-badge--pending")">@Model.PaymentStatus</span></div></div>
@@ -66,12 +84,13 @@
         </aside>
     </div>
 </div>
-<dialog id="update-order" class="admin-modal mvc-admin-dialog" aria-labelledby="update-order-title">
+<dialog id="update-order" class="admin-modal mvc-admin-dialog" aria-labelledby="update-order-title"
+        data-open-on-load="@(openAction is not null and not "dispatch" ? "true" : null)">
     <div class="admin-modal-header"><h2 class="admin-modal-title" id="update-order-title">Update Order Status</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
     <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/orders/@Model.Id/status" data-method="PUT">
         <label class="admin-form-group"><span class="admin-form-label">Order status</span><select class="admin-form-select" name="status">
             @foreach (var status in new[] { "PendingPayment", "Processing", "ReadyForPickup", "Shipped", "Delivered", "Completed", "Cancelled" })
-            { <option selected="@(Model.Status == status)">@status</option> }
+            { <option selected="@((openAction is not null and not "dispatch" ? openAction : Model.Status) == status)">@status</option> }
         </select></label>
         <label class="admin-form-group"><span class="admin-form-label">Notes</span><textarea class="admin-form-textarea" name="notes" maxlength="500"></textarea></label>
         <output role="status"></output><div class="admin-modal-footer"><button type="button" class="btn-pill btn-pill--outline" data-close-dialog>Cancel</button><button class="btn-pill btn-pill--primary">Save Status</button></div>
@@ -79,7 +98,8 @@
 </dialog>
 @if (Model.ShippingMethod == "Delivery" && Model.Status == "Processing")
 {
-    <dialog id="dispatch-order" class="admin-modal mvc-admin-dialog" aria-labelledby="dispatch-order-title">
+    <dialog id="dispatch-order" class="admin-modal mvc-admin-dialog" aria-labelledby="dispatch-order-title"
+            data-open-on-load="@(openAction == "dispatch" ? "true" : null)">
         <div class="admin-modal-header"><h2 class="admin-modal-title" id="dispatch-order-title">Dispatch Order</h2><button type="button" class="admin-modal-close-btn" data-close-dialog aria-label="Close">&times;</button></div>
         <form class="mvc-admin-form" data-mvc-api="/api/v1/admin/orders/@Model.Id/dispatch" data-method="POST">
             <label class="admin-form-group"><span class="admin-form-label">Courier</span><input class="admin-form-input" name="courier" value="@Model.Courier" required /></label>

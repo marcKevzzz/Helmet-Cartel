@@ -12,7 +12,7 @@
         QueryHelpers.AddQueryString("/Admin/Reports", new Dictionary<string, string?>
         {
             ["start"] = start, ["end"] = end, ["view"] = dimension, ["metric"] = measure,
-            ["preset"] = period ?? preset, ["export"] = export
+            ["preset"] = period ?? (export == "print" ? null : preset), ["export"] = export
         });
     var revenue = Model.Daily.Sum(day => day.Revenue);
     var payments = Model.Daily.Sum(day => day.PaymentCount);
@@ -24,13 +24,7 @@
         ("Total Warehouse Units", Model.Inventory.Sum(brand => brand.OnHandStock).ToString("N0"), "Physical inventory across brands"),
         ("Active SKUs", Model.Inventory.Sum(brand => brand.VariantCount).ToString("N0"), "Color and size combinations")
     };
-    var groups = view switch
-    {
-        "brand" => Model.Breakdown.Brands.Select(x => (Name: x.DimensionName, x.UnitsSold, x.OrderCount, x.Revenue)),
-        "category" => Model.Breakdown.Categories.Select(x => (Name: x.DimensionName, x.UnitsSold, x.OrderCount, x.Revenue)),
-        _ => Model.Items.Select(x => (Name: x.ProductName, x.UnitsSold, x.OrderCount, x.Revenue))
-    };
-    var entries = groups.Select(x => (x.Name, Value: metric == "revenue" ? x.Revenue : metric == "orders" ? x.OrderCount : x.UnitsSold))
+    var entries = Model.SalesGroups(view).Select(x => (x.Name, Value: metric == "revenue" ? x.Revenue : metric == "orders" ? x.OrderCount : x.UnitsSold))
         .Where(x => x.Value > 0).OrderByDescending(x => x.Value).ThenBy(x => x.Name).Take(5).ToArray();
     var total = entries.Sum(x => x.Value);
     string[] colors = ["#17181a", "#365d71", "#2f7266", "#996744", "#746685"];
@@ -39,7 +33,10 @@
 <div class="admin-card-container">
 <div class="admin-page-header">
     <h1 class="admin-page-title">Analytics &amp; Reports</h1>
-    <div class="admin-header-actions"><a class="btn-pill btn-pill--primary" href="@ReportLink(view, metric, export: "csv")">Export CSV</a></div>
+    <div class="admin-header-actions">
+        <a class="btn-pill btn-pill--outline" href="@ReportLink(view, metric, export: "csv")">Export CSV</a>
+        <a class="btn-pill btn-pill--primary" href="@ReportLink(view, metric, export: "print")">Export Report</a>
+    </div>
 </div>
 <div class="admin-analytics-toolbar">
     <div class="admin-date-presets">

@@ -1,29 +1,49 @@
-@model AdminTablePage<AdminStockAuditLogDto>
+@model HelmetCartel.Controllers.InventoryHistoryData
 @{
     var request = Context.Request;
+    var table = Model.Table;
+    var activities = new[] { ("all", "All Activities"), ("restock", "Restocks"), ("adjustment", "Adjustments") };
 }
 <div class="admin-card-container">
     <div class="admin-page-header">
         <h1 class="admin-page-title">Inventory Operations</h1>
-        <nav class="admin-segmented-tabs" aria-label="Inventory view">
-            <a class="admin-tab-btn" href="/Admin/Inventory">Active Stock</a>
-            <a class="admin-tab-btn active" aria-current="page" href="/Admin/Inventory?view=audit">Stock In History</a>
-        </nav>
+        <div class="admin-header-actions">
+            <nav class="admin-segmented-tabs" aria-label="Inventory view">
+                <a class="admin-tab-btn" href="/Admin/Inventory">Active Stock</a>
+                <a class="admin-tab-btn active" aria-current="page" href="/Admin/Inventory?view=audit">Stock In History</a>
+            </nav>
+        </div>
     </div>
     <div class="admin-filters-bar">
-        <form method="get" class="mvc-admin-filter-form">
-            <input type="hidden" name="view" value="audit" />
-            <input type="hidden" name="variantId" value="@request.Query["variantId"]" />
-            <input type="search" class="admin-form-input" name="search" value="@request.Query["search"]" aria-label="Search stock history" placeholder="Model, SKU or reference" />
-            <button class="btn-pill-sm btn-pill--primary">Search</button>
-            @if (request.Query.Count > 1) { <a class="btn-pill-sm btn-pill--outline" href="/Admin/Inventory?view=audit">Clear</a> }
-        </form>
+        <div class="admin-filters-left">
+            <nav class="admin-segmented-tabs" aria-label="Stock history activity">
+                @foreach (var (value, label) in activities)
+                {
+                    <a class="admin-tab-btn @(Model.Activity == value ? "active" : null)" aria-current="@(Model.Activity == value ? "page" : null)"
+                       href="@AdminTableLinks.Change(request, ("activity", value), ("page", null), ("search", null))">@label</a>
+                }
+            </nav>
+            <form method="get" class="mvc-admin-filter-form">
+                <input type="hidden" name="view" value="audit" />
+                <input type="hidden" name="variantId" value="@Model.VariantId" />
+                <input type="hidden" name="activity" value="@Model.Activity" />
+                <select name="brand" class="admin-filter-select" aria-label="Filter stock history by brand">
+                    <option value="">All Brands</option>
+                    @foreach (var brand in Model.Brands)
+                    {
+                        <option value="@brand" selected="@string.Equals(Model.Brand, brand, StringComparison.OrdinalIgnoreCase)">@brand</option>
+                    }
+                </select>
+                <button type="submit" class="btn-pill-sm btn-pill--outline">Apply</button>
+                @if (Model.VariantId.HasValue) { <a class="btn-pill-sm btn-pill--outline" href="/Admin/Inventory?view=audit">All Variants</a> }
+            </form>
+        </div>
+        <div class="admin-meta-top">Showing @table.First–@table.Last of @table.Total stock movements</div>
     </div>
-    <div class="admin-meta-top">Showing @Model.First–@Model.Last of @Model.Total stock movements</div>
     <div class="admin-table-wrapper"><table class="admin-table">
         <thead><tr><th>Date &amp; Time</th><th>Brand &amp; Helmet Model</th><th>Variant (Color / Size)</th><th>Quantity Change</th><th>Stock Transition</th><th>Staff Member</th><th>Reference / Notes</th></tr></thead>
         <tbody>
-        @foreach (var row in Model.Rows)
+        @foreach (var row in table.Rows)
         {
             <tr><td>@row.CreatedAt.ToString("g")</td><td><strong>@row.BrandName @row.ProductName</strong></td>
                 <td>@row.Color / @row.Size<div class="admin-cell-mono-muted">@row.SKU</div></td>
@@ -31,8 +51,8 @@
                 <td>@row.PreviousStock → <strong>@row.NewStock</strong></td><td>@row.PerformedBy</td>
                 <td><strong>@row.ReferenceNumber</strong><div>@row.Notes</div></td></tr>
         }
-        @if (Model.Total == 0) { <tr><td colspan="7" class="admin-empty-state">No stock movements match these filters.</td></tr> }
+        @if (table.Total == 0) { <tr><td colspan="7" class="admin-empty-state">No stock movements match these filters.</td></tr> }
         </tbody>
     </table></div>
-    <partial name="~/Views/Admin/_AdminPagination.cshtml" model="AdminTableLinks.Pages(request, Model.Page, Model.Pages)" />
+    <partial name="~/Views/Admin/_AdminPagination.cshtml" model="AdminTableLinks.Pages(request, table.Page, table.Pages)" />
 </div>

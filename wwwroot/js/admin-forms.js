@@ -50,6 +50,14 @@ document.querySelectorAll('form[data-mvc-api]').forEach(form => {
     });
 });
 
+const initialDialog = document.querySelector('dialog[data-open-on-load="true"]');
+if (initialDialog) {
+    const url = new URL(location.href);
+    url.searchParams.delete('action');
+    history.replaceState(null, '', url);
+    initialDialog.showModal();
+}
+
 document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-open-dialog], [data-close-dialog]');
     if (!trigger) return;
