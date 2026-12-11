@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using HelmetCartel.Data;
 using System.Security.Claims;
 using HelmetCartel.Storefront;
@@ -18,11 +17,10 @@ public class StoreController(IProductRepository products, IReviewRepository revi
     [HttpGet("/Default.aspx")]
     public async Task<IActionResult> Index()
     {
-        var stats = (await database.Database.SqlQuery<StorefrontStats>(
-            $"EXEC dbo.sp_GetStorefrontStats").ToListAsync(HttpContext.RequestAborted)).SingleOrDefault();
+        var stats = (await database.RowsAsync("dbo.sp_GetStorefrontStats", HttpContext.RequestAborted)).SingleOrDefault();
         return View(new StoreHome(await products.GetNewArrivalsAsync(), await products.GetTopSellingAsync(),
-            await reviews.GetTopCustomerReviewsAsync(12), stats?.TotalBrands ?? 0,
-            stats?.TotalProducts ?? 0, stats?.CompletedOrders ?? 0));
+            await reviews.GetTopCustomerReviewsAsync(12), Convert.ToInt32(stats?["TotalBrands"]),
+            Convert.ToInt32(stats?["TotalProducts"]), Convert.ToInt32(stats?["CompletedOrders"])));
     }
 
     [HttpGet]
@@ -81,11 +79,4 @@ public class StoreController(IProductRepository products, IReviewRepository revi
     [HttpGet] public IActionResult Favorites() => View();
     [HttpGet] public IActionResult Profile() => View();
     [HttpGet] public IActionResult TrackOrder() => View();
-}
-
-public sealed class StorefrontStats
-{
-    public int TotalBrands { get; init; }
-    public int TotalProducts { get; init; }
-    public int CompletedOrders { get; init; }
 }
